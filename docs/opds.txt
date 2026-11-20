@@ -88,7 +88,7 @@ To give a device access, the library owner does the following on the server:
 
 3. Make the htpasswd line and add it to the file:
 
-       docker run --rm httpd:2.4 htpasswd -nbB kindle-alex <password> \
+       docker run --rm docker.io/library/httpd:2.4 htpasswd -nbB kindle-alex <password> \
          | grep . >> ~/sites/vibelib/data/opds/htpasswd
 
 4. Keep the password until the device is set up. The file has only the hash.
