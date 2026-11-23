@@ -69,6 +69,31 @@ goes against a dislike is left out, unless it is like one of the exceptions.
 In that case the report says so.
 
 
+History
+-------
+
+The agent records every suggestion in a second file, next to the preferences
+file:
+
+    ~/.config/vibelib/recommended.txt
+
+The reader writes the preferences file. The agent appends to the history file.
+The two are separate so that the agent never edits the reader's text. Each
+line has four fields:
+
+    date | author | title | status
+
+The status is one of:
+
+- suggested: the default. The book is not suggested again.
+- no, with an optional reason ("no: too grim"): not suggested again. The
+  reason is read like a dislike in the preferences file.
+- later: the book can be suggested again in a later run.
+
+The reader changes the status by editing the line. A book that the reader
+buys appears in the library, and step 5 removes it in any case.
+
+
 The procedure
 -------------
 
@@ -126,10 +151,17 @@ The procedure
    countries, and an omnibus can hold a book under another title. A candidate
    that matches stays out of the report.
 
+   Then remove each candidate that the history file lists with the status
+   suggested or no.
+
 6. Write the report. For each book: author, title, publication date (or the
    announced date), the reason from the list at the top, and the source that
    was used. Group the books by reason. Mark the suggestions that are
    exceptions to a dislike.
+
+7. Append one line for each suggestion to the history file, with today's
+   date and the status suggested. For a book marked later that is suggested
+   again, change its line instead of adding a new one.
 
 
 Sources
