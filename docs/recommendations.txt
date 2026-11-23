@@ -1,0 +1,196 @@
+Recommendations from the library
+================================
+
+This document describes how to find books to suggest to a reader, from what
+the library holds and from sources outside it. It is for the agent (Claude)
+that does the work, and for the reader, who keeps a preferences file and
+decides what to buy. The process uses only the web API and web searches. It
+adds no code to the app.
+
+The process was first run in November 2026. The library then held 1,359
+books, and step 1 took 7 requests.
+
+
+What the process produces
+-------------------------
+
+A short report of books that the library does not hold, each with a reason:
+
+- a newer book by an author that the reader buys a lot of;
+- a missing book in a series that the library holds part of;
+- a recent award winner or finalist, or a best seller, in a genre that the
+  library holds a lot of.
+
+
+Access
+------
+
+The agent reads the library from the production server through the web API
+(https://vibelib.themullers.org, or VIBELIB_URL when it is set). Requests carry
+the header
+
+    Authorization: Bearer <token>
+
+The token is ADMIN_API_TOKEN in src/docker/.env, which is gitignored. The
+release-process.txt document describes it, under "API token". The agent tells
+the reader before it reads the token, and passes the token to curl without
+printing it.
+
+ADMIN_API_TOKEN can also change dates. The agent sends only GET requests. A
+read-only token is on the to-do list. When it exists, this process uses it.
+
+
+Preferences
+-----------
+
+Each reader keeps a plain-text file outside the repository:
+
+    ~/.config/vibelib/preferences.txt
+
+It is outside the repository, so it cannot be committed by mistake and needs
+no .gitignore entry. The text is free-form. The agent reads all of it before
+step 2. A template:
+
+    genres I read:
+     - science fiction and fantasy, mysteries, thrillers
+
+    likes and dislikes:
+     - light romance is fine; no spicy romantasy (for example Fourth Wing)
+     - usually not book club books
+
+    exceptions (books I liked despite the above):
+     - <title> by <author>
+
+    books in the library that say nothing about my taste:
+     - <title> by <author> (book club)
+
+Books in the last list are left out of the counts in step 2. A suggestion that
+goes against a dislike is left out, unless it is like one of the exceptions.
+In that case the report says so.
+
+
+The procedure
+-------------
+
+1. Pull the library. Request
+
+       GET /api/books?limit=200&offset=0
+
+   and increase offset by 200 until it reaches total. Each item has title,
+   authors, series_id, series_name, series_position, publication_date,
+   language and acquired_on. For recent acquisitions only, one request is
+   enough: the default sort is acquired_on, newest first.
+
+2. Find the signals. From the full list, after the books that the
+   preferences file excludes:
+
+   - authors by number of books held;
+   - authors bought in the last 12 months (acquired_on);
+   - for each of these authors, the newest publication_date held;
+   - series with missing positions (for example 1, 2 and 4 held, but not 3).
+
+   Look also at authors with only one or two books held. One book of a
+   two-part story, or the first book of a long series, is a strong lead.
+
+   Weight authors by recent purchases, not only by count. In the first run,
+   several of the authors with the most books had none bought in 10 years.
+
+   The API has no genre field. When the reader asks to leave out a genre, the
+   agent decides from the author and title what each book is.
+
+   GET /api/series has highest_position and is_complete, but the token cannot
+   read it, so the API gives only the gaps between positions held. Books at
+   the end of a series are found in step 3.
+
+3. Look outside for the top authors. Take the top 10 to 15 authors from step
+   2. For each one, search for books published after the newest one held, and
+   for books announced but not yet out. For each series in step 2, find the
+   titles of the missing positions and of any books after the last one held.
+
+   Publisher and shop listings often show a reissue of an old book with a new
+   date, and US and UK dates often differ. Use the first publication date.
+
+4. Look at award and best-seller lists, for authors that the library does not
+   hold. Use the winners and finalists of the last three years, in the genres
+   that the preferences file names or that the library holds most of. Prefer a
+   book that appears on more than one list, or whose author the library
+   already holds. The sources are listed in the next section.
+
+5. Make sure that each candidate is not already in the library. Search the
+   list from step 1 for words of the title. That list is complete, so no
+   further requests are necessary. To check against the live library, request
+
+       GET /api/books?q=<title words>
+
+   and look at the authors in the result. Titles differ between editions and
+   countries, and an omnibus can hold a book under another title. A candidate
+   that matches stays out of the report.
+
+6. Write the report. For each book: author, title, publication date (or the
+   announced date), the reason from the list at the top, and the source that
+   was used. Group the books by reason. Mark the suggestions that are
+   exceptions to a dislike.
+
+
+Sources
+-------
+
+These are a start. When a run finds another useful source, add it here.
+
+Science fiction and fantasy:
+
+- Hugo Awards (thehugoawards.org): voted by Worldcon members.
+- Nebula Awards (nebulas.sfwa.org): voted by SFWA, the writers' association.
+- Locus Awards (locusmag.com): a readers' poll, with separate science
+  fiction, fantasy and horror novel categories.
+- World Fantasy Award, Arthur C. Clarke Award, BSFA Awards.
+- The Stabby Awards: the r/Fantasy community's annual awards.
+- ISFDB (isfdb.org): full bibliographies and series order for SF and
+  fantasy authors.
+
+Mystery:
+
+- Edgar Awards (Mystery Writers of America).
+- CWA Daggers (Crime Writers' Association, UK).
+- Anthony, Agatha, Macavity and Barry Awards.
+
+Thrillers:
+
+- ITW Thriller Awards (International Thriller Writers).
+- New York Times best sellers: hardcover fiction, and combined print and
+  e-book fiction.
+
+Any genre:
+
+- Open Library (openlibrary.org): author bibliographies. It has a JSON API
+  that needs no key.
+- FantasticFiction (fantasticfiction.com): bibliographies in series order,
+  with upcoming releases.
+- Publisher and author websites: announced titles and dates.
+
+
+Limits
+------
+
+- A book in the library is a book that was bought. It is not always a book
+  that was read or liked. Ratings, which are on the to-do list, would fix
+  this.
+- The acquired_on of a book is the earliest date of its files. An audiobook
+  bought after its ebook does not make the book recent.
+- The library has several readers, but it has one set of books. The counts
+  in step 2 include books that other readers chose. The preferences file is
+  the only per-reader input.
+- Each web search has a cost. Step 3 is limited to 10 to 15 authors for this
+  reason.
+
+
+Later
+-----
+
+These to-do items would improve the process:
+
+- a read-only API token;
+- ratings, per reader, so step 2 can count what was liked and not only what
+  was bought;
+- a local cache of the library, which is worth it only with a "changed since"
+  filter on /api/books.

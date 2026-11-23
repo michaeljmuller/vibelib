@@ -16,6 +16,9 @@ new features:
  - click on authors to get books by that author
  - ability to upload new cover
  - say something better than "working out where this should go"
+ - read-only api token (for recommendation tools; ADMIN_API_TOKEN can also write dates)
+ - maybe: local cache of the library for api clients
+  - only worth it with a "changed since" filter on /api/books
 
 to clean up:
  - pub dates
