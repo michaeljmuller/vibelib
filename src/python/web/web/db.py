@@ -111,7 +111,7 @@ def list_books(
     language: str | None = None,
     fmt: str | None = None,
     sort: str | None = None,
-    limit: int = 60,
+    limit: int | None = 60,  # None: all of them
     offset: int = 0,
 ) -> dict[str, Any]:
     where, params = _filters(q, author_id, series_id, language, fmt)

@@ -12,14 +12,16 @@ Links are absolute paths ("/opds/series/3"), resolved by the reader against the
 URL it fetched, so the feeds are correct behind any host name.
 """
 
+import gzip
 import html
+import json
 import re
 from datetime import date, datetime, timezone
 from typing import Any
 from urllib.parse import urlencode
 from xml.etree import ElementTree as ET
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from . import covers, db
 
@@ -184,6 +186,24 @@ def root():
 @router.get("/recent")
 def recent(offset: int = Query(0, ge=0)):
     return _book_feed("recent", "Recently added", "/opds/recent", offset, sort="acquired")
+
+
+@router.get("/books.json")
+def all_books(request: Request):
+    """Every ebook in one answer, newest first, for the Kobo reader app.
+
+    Not part of OPDS. A feed page carries 50 books, so reading a large library
+    takes dozens of requests; this takes one. It has only what a list shows and
+    the epub to download: the first one, when a book has several."""
+    items = db.list_books(fmt="epub", sort="acquired", limit=None)["items"]
+    books = [{"id": b["id"], "title": b["title"], "authors": b["authors"] or [],
+              "epub": b["epub_id"]} for b in items if b["epub_id"]]
+    body = json.dumps({"books": books}, ensure_ascii=False, separators=(",", ":")).encode()
+    headers = {"Vary": "Accept-Encoding"}
+    if "gzip" in request.headers.get("accept-encoding", ""):
+        body = gzip.compress(body)
+        headers["Content-Encoding"] = "gzip"
+    return Response(body, media_type="application/json", headers=headers)
 
 
 @router.get("/titles")

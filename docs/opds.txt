@@ -32,6 +32,15 @@ each one.
 The catalog is read only. A device cannot change the library.
 
 
+The Kobo reader app does not page through the feeds. It reads /opds/books.json,
+which has every ebook in one compressed answer, newest first:
+
+    {"books": [{"id": 12, "title": "...", "authors": ["..."], "epub": 34}]}
+
+The epub number is the one in /download/epub/{id}. This address is not part of
+OPDS, and the app depends on these names, so they must not change.
+
+
 How devices sign in
 -------------------
 

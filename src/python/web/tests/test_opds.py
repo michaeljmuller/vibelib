@@ -34,9 +34,9 @@ def basic(name="kindle-alex", password="correct horse"):
 BOOKS = [
     {"id": 1, "title": "The Archmage", "authors": ["R. A. Salvatore"], "language": "en",
      "publication_date": date(2019, 10, 1), "series_name": "Homecoming", "series_position": 1,
-     "acquired_on": date(2020, 1, 2)},
+     "acquired_on": date(2020, 1, 2), "epub_id": 10},
     {"id": 2, "title": "Gone", "authors": [], "language": None, "publication_date": None,
-     "series_name": None, "series_position": None, "acquired_on": None},
+     "series_name": None, "series_position": None, "acquired_on": None, "epub_id": None},
 ]
 EPUBS = {
     1: [{"id": 10, "description": "<p>Drizzt &amp; friends.</p>"}, {"id": 11, "description": None}],
@@ -215,3 +215,24 @@ def test_series_feed_uses_reading_order(client, calls):
 
 def test_unknown_author_is_a_404(client):
     assert client.get("/opds/authors/999", headers=basic()).status_code == 404
+
+
+# --- the whole list at once -----------------------------------------------------
+
+
+def test_books_json_lists_every_ebook(client, calls):
+    r = client.get("/opds/books.json", headers=basic())
+    assert r.json() == {"books": [
+        {"id": 1, "title": "The Archmage", "authors": ["R. A. Salvatore"], "epub": 10}]}
+    assert calls[-1] == {"fmt": "epub", "sort": "acquired", "limit": None}
+
+
+def test_books_json_is_compressed_only_on_request(client):
+    r = client.get("/opds/books.json", headers=basic() | {"Accept-Encoding": "gzip"})
+    assert r.headers["content-encoding"] == "gzip" and r.json()["books"]
+    r = client.get("/opds/books.json", headers=basic() | {"Accept-Encoding": "identity"})
+    assert "content-encoding" not in r.headers and r.json()["books"]
+
+
+def test_books_json_needs_credentials(client):
+    assert client.get("/opds/books.json").status_code == 401
