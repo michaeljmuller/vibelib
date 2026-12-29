@@ -222,7 +222,7 @@ async function addFile(file) {
 
 // --- list B -----------------------------------------------------------
 
-function readyNode(entry) {
+function readyNode(entry, keepCard) {
   const key = `${entry.asset_type}:${entry.asset_id}`;
   const row = el(
     'div',
@@ -232,7 +232,10 @@ function readyNode(entry) {
   );
 
   if (open && open.key === key) {
-    return el('div', { className: 'item open' }, row, cardNode(open));
+    if (!keepCard || !open.node) {
+      open.node = el('div', { className: 'item open' }, row, cardNode(open));
+    }
+    return open.node;
   }
 
   // Named buttons rather than a clickable row: the two things you can do to a
@@ -286,8 +289,15 @@ function confirmNode(entry) {
   );
 }
 
-function renderB() {
-  els.listB.replaceChildren(...ready.map(readyNode));
+// What list B showed the last time it was drawn.
+let drawnB = null;
+const signatureB = () => JSON.stringify([ready, open && open.key, discarding]);
+
+// keepCard reuses the open card's node instead of building a new one. A new one
+// reloads the thumbnail, which blinks, and loses whatever was typed in the card.
+function renderB(keepCard = false) {
+  drawnB = signatureB();
+  els.listB.replaceChildren(...ready.map((entry) => readyNode(entry, keepCard)));
   els.bNote.textContent = ready.length
     ? `${ready.length} file(s) read and waiting to be added.`
     : 'Nothing waiting.';
@@ -520,7 +530,8 @@ async function poll() {
     discardError = null;
   }
   renderA();
-  renderB();
+  // Polls come every second while files arrive, and most change nothing here.
+  if (signatureB() !== drawnB) renderB(true);
 
   // Only while something is moving. An idle page should be idle.
   clearTimeout(timer);
