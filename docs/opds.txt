@@ -33,12 +33,24 @@ The catalog is read only. A device cannot change the library.
 
 
 The Kobo reader app does not page through the feeds. It reads /opds/books.json,
-which has every ebook in one compressed answer, newest first:
+which has every ebook in one compressed answer:
 
-    {"books": [{"id": 12, "title": "...", "authors": ["..."], "epub": 34}]}
+    {"books": [{"id": 12, "title": "...", "authors": ["R. A. Salvatore"],
+                "sort_names": ["Salvatore, R. A."], "series": "Homecoming",
+                "position": 1.5, "added": "2026-07-14", "epub": 34}]}
 
-The epub number is the one in /download/epub/{id}. This address is not part of
-OPDS, and the app depends on these names, so they must not change.
+- added is the day the first epub of the book was imported. The books come in
+  that order, the last import first, and by purchase date within a day.
+- sort_names has one name for each of the authors, in the same order.
+- series and position can be null.
+- epub is the number in /download/epub/{id} and /covers/epub/thumb/{id}.
+
+/opds/books/{id}.json has the description of one book, or null:
+
+    {"description": "..."}
+
+These addresses are not part of OPDS. The app depends on the names, so they
+must not change.
 
 
 How devices sign in

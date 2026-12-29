@@ -4,6 +4,7 @@ a reader can parse."""
 import base64
 import os
 from datetime import date
+from decimal import Decimal
 from xml.etree import ElementTree as ET
 
 os.environ.setdefault("OAUTH_SESSION_SECRET", "test-secret")
@@ -34,9 +35,9 @@ def basic(name="kindle-alex", password="correct horse"):
 BOOKS = [
     {"id": 1, "title": "The Archmage", "authors": ["R. A. Salvatore"], "language": "en",
      "publication_date": date(2019, 10, 1), "series_name": "Homecoming", "series_position": 1,
-     "acquired_on": date(2020, 1, 2), "epub_id": 10},
+     "acquired_on": date(2020, 1, 2)},
     {"id": 2, "title": "Gone", "authors": [], "language": None, "publication_date": None,
-     "series_name": None, "series_position": None, "acquired_on": None, "epub_id": None},
+     "series_name": None, "series_position": None, "acquired_on": None},
 ]
 EPUBS = {
     1: [{"id": 10, "description": "<p>Drizzt &amp; friends.</p>"}, {"id": 11, "description": None}],
@@ -62,6 +63,12 @@ def calls(monkeypatch):
 
     monkeypatch.setattr(opds.db, "list_books", list_books)
     monkeypatch.setattr(opds.db, "list_book_epubs", lambda ids: {i: EPUBS[i] for i in ids})
+    monkeypatch.setattr(opds.db, "list_reader_books", lambda: [
+        {"id": 1, "title": "The Archmage", "epub_id": 10, "added": date(2026, 7, 14),
+         "series": "Homecoming", "position": Decimal("1.50"),
+         "authors": ["R. A. Salvatore"], "sort_names": ["Salvatore, R. A."]},
+        {"id": 3, "title": "Alone", "epub_id": 12, "added": date(2026, 3, 18),
+         "series": None, "position": None, "authors": [], "sort_names": []}])
     monkeypatch.setattr(opds.db, "list_authors",
                         lambda epub_only: seen.append({"authors": epub_only}) or
                         [{"id": n, "name": f"Author {n}", "book_count": 1} for n in range(60)])
@@ -220,11 +227,21 @@ def test_unknown_author_is_a_404(client):
 # --- the whole list at once -----------------------------------------------------
 
 
-def test_books_json_lists_every_ebook(client, calls):
+def test_books_json_lists_every_ebook(client):
     r = client.get("/opds/books.json", headers=basic())
     assert r.json() == {"books": [
-        {"id": 1, "title": "The Archmage", "authors": ["R. A. Salvatore"], "epub": 10}]}
-    assert calls[-1] == {"fmt": "epub", "sort": "acquired", "limit": None}
+        {"id": 1, "title": "The Archmage", "authors": ["R. A. Salvatore"],
+         "sort_names": ["Salvatore, R. A."], "series": "Homecoming", "position": 1.5,
+         "added": "2026-07-14", "epub": 10},
+        {"id": 3, "title": "Alone", "authors": [], "sort_names": [], "series": None,
+         "position": None, "added": "2026-03-18", "epub": 12}]}
+
+
+def test_book_details(client):
+    r = client.get("/opds/books/1.json", headers=basic())
+    assert r.json() == {"description": "Drizzt & friends."}
+    assert client.get("/opds/books/2.json", headers=basic()).status_code == 404
+    assert client.get("/opds/books/1.json").status_code == 401
 
 
 def test_books_json_is_compressed_only_on_request(client):

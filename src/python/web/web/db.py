@@ -111,7 +111,7 @@ def list_books(
     language: str | None = None,
     fmt: str | None = None,
     sort: str | None = None,
-    limit: int | None = 60,  # None: all of them
+    limit: int = 60,
     offset: int = 0,
 ) -> dict[str, Any]:
     where, params = _filters(q, author_id, series_id, language, fmt)
@@ -258,6 +258,35 @@ def list_book_epubs(book_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
     for row in rows:
         found[row["book_id"]].append({"id": row["id"], "description": row["description"]})
     return found
+
+
+def list_reader_books() -> list[dict[str, Any]]:
+    """Every ebook, for the Kobo reader app: the last import first, and by purchase
+    date within a day's import. Sorting by purchase date alone would hide a book
+    that was bought years before it was added."""
+    with pool.connection() as conn:
+        return conn.execute(
+            """SELECT b.id, b.title, e.epub_id, e.added, s.name AS series,
+                      b.series_position AS position,
+                      COALESCE(a.names, ARRAY[]::text[]) AS authors,
+                      COALESCE(a.sort_names, ARRAY[]::text[]) AS sort_names
+               FROM books b
+               JOIN LATERAL (
+                   SELECT min(ep.id) AS epub_id, min(ep.imported_at)::date AS added,
+                          min(ea.acquired_on) AS acquired_on
+                   FROM book_epubs be JOIN epubs ep ON ep.id = be.epub_id
+                   LEFT JOIN epub_acquisitions ea ON ea.epub_id = ep.id
+                   WHERE be.book_id = b.id
+               ) e ON e.epub_id IS NOT NULL
+               LEFT JOIN series s ON s.id = b.series_id
+               LEFT JOIN LATERAL (
+                   SELECT array_agg(p.name ORDER BY ba.position) AS names,
+                          array_agg(p.sort_name ORDER BY ba.position) AS sort_names
+                   FROM book_authors ba JOIN people p ON p.id = ba.author_id
+                   WHERE ba.book_id = b.id
+               ) a ON TRUE
+               ORDER BY e.added DESC, e.acquired_on DESC NULLS LAST, b.sort_title"""
+        ).fetchall()
 
 
 def list_languages() -> list[dict[str, Any]]:

@@ -195,15 +195,27 @@ def all_books(request: Request):
     Not part of OPDS. A feed page carries 50 books, so reading a large library
     takes dozens of requests; this takes one. It has only what a list shows and
     the epub to download: the first one, when a book has several."""
-    items = db.list_books(fmt="epub", sort="acquired", limit=None)["items"]
-    books = [{"id": b["id"], "title": b["title"], "authors": b["authors"] or [],
-              "epub": b["epub_id"]} for b in items if b["epub_id"]]
+    books = [{"id": b["id"], "title": b["title"], "authors": b["authors"],
+              "sort_names": b["sort_names"], "series": b["series"],
+              "position": None if b["position"] is None else float(b["position"]),
+              "added": b["added"].isoformat(), "epub": b["epub_id"]}
+             for b in db.list_reader_books()]
     body = json.dumps({"books": books}, ensure_ascii=False, separators=(",", ":")).encode()
     headers = {"Vary": "Accept-Encoding"}
     if "gzip" in request.headers.get("accept-encoding", ""):
         body = gzip.compress(body)
         headers["Content-Encoding"] = "gzip"
     return Response(body, media_type="application/json", headers=headers)
+
+
+@router.get("/books/{book_id}.json")
+def book_details(book_id: int):
+    """What the reader app shows about one book beyond the list. Kept out of the
+    list because descriptions would make it many times larger."""
+    epubs = db.list_book_epubs([book_id])[book_id]
+    if not epubs:
+        raise HTTPException(404, "no such ebook")
+    return {"description": next((d for d in (_plain(e["description"]) for e in epubs) if d), None)}
 
 
 @router.get("/titles")
