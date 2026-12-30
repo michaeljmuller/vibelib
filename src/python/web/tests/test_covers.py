@@ -87,3 +87,60 @@ def test_a_cover_with_no_thumbnail_is_still_found(covers_dir):
     (covers_dir / "epub" / "5.jpg").write_bytes(jpeg())
     assert covers.find_thumb("epub", 5) is None
     assert covers.find_cover("epub", 5) is not None
+
+
+def image(fmt, size=(600, 900), mode="RGB", **options) -> bytes:
+    buf = io.BytesIO()
+    Image.new(mode, size, "red" if mode != "P" else 0).save(buf, fmt, **options)
+    return buf.getvalue()
+
+
+def test_replace_swaps_the_cover_the_thumbnail_and_the_version(covers_dir):
+    covers.save("epub", 7, jpeg())
+    before = covers.ref("epub", 7)
+    new = image("JPEG")
+    covers.replace("epub", 7, new)
+    assert (covers_dir / "epub" / "7.jpg").read_bytes() == new  # a JPEG stays as it came
+    with Image.open(covers.find_thumb("epub", 7)) as img:
+        assert img.getpixel((5, 5))[0] > 200  # red, where the old one was navy
+    assert covers.ref("epub", 7)["version"] != before["version"]
+    assert [p.name for p in (covers_dir / "epub").iterdir() if p.is_file()] == ["7.jpg"]
+
+
+@pytest.mark.parametrize("fmt, mode", [("PNG", "RGBA"), ("PNG", "P"), ("WEBP", "RGB")])
+def test_replace_turns_other_formats_into_jpeg(covers_dir, fmt, mode):
+    covers.replace("m4b", 3, image(fmt, mode=mode))
+    with Image.open(covers_dir / "m4b" / "3.jpg") as img:
+        assert (img.format, img.size) == ("JPEG", (600, 900))
+    assert covers.find_thumb("m4b", 3) is not None
+
+
+def test_replace_beats_an_old_cover_with_another_extension(covers_dir):
+    (covers_dir / "epub").mkdir()
+    (covers_dir / "epub" / "8.png").write_bytes(image("PNG"))
+    covers.replace("epub", 8, jpeg())
+    assert covers.find_cover("epub", 8).name == "8.jpg"
+
+
+def test_replace_turns_a_phone_photo_upright(covers_dir):
+    exif = Image.Exif()
+    exif[0x0112] = 6  # stored sideways
+    covers.replace("epub", 6, image("JPEG", size=(900, 600), exif=exif))
+    with Image.open(covers_dir / "epub" / "6.jpg") as img:
+        assert img.size == (600, 900)
+
+
+@pytest.mark.parametrize("data", [
+    b"", b"<svg xmlns='http://www.w3.org/2000/svg'/>", image("GIF"), jpeg()[:2000],
+])
+def test_a_bad_upload_leaves_the_old_cover_alone(covers_dir, data):
+    covers.save("epub", 7, jpeg())
+    before = covers.ref("epub", 7)
+    with pytest.raises(covers.BadImage):
+        covers.replace("epub", 7, data)
+    assert covers.ref("epub", 7) == before
+    assert covers.find_thumb("epub", 7) is not None
+
+
+def test_no_cover_has_no_ref():
+    assert covers.ref("epub", 99) is None

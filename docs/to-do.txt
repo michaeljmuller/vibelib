@@ -35,9 +35,9 @@ new features:
  - set language filter to default to english
  - better author selecter?
  - click on authors to get books by that author
- - ability to upload new cover
+ - ability to upload new cover (done: in the edit form, and in the api)
  - say something better than "working out where this should go"
- - read-only api token (for recommendation tools; ADMIN_API_TOKEN can also write dates and tags)
+ - read-only api token (for recommendation tools; ADMIN_API_TOKEN can also write dates, tags and covers)
  - maybe: local cache of the library for api clients
   - only worth it with a "changed since" filter on /api/books
 
@@ -69,5 +69,7 @@ to clean up:
  - missing audiobooks (archmage's ire, for example)
  - mark series that are complete
  - missing covers
+ - covers are not in the nightly backup, so an uploaded cover exists only on the
+   server (data/covers)
  - get rid of the legacy db service from the docker-compose
  - add link to view full-size cover image (in book details, probably)

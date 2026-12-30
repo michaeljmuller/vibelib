@@ -95,6 +95,9 @@ function seriesLabel(book) {
     : book.series_name;
 }
 
+// The version is only there to make the URL of a replaced cover a new one.
+const thumbURL = (cover) => `/covers/${cover.type}/thumb/${cover.id}?v=${cover.version}`;
+
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
   for (const c of children) if (c != null) node.append(c);
@@ -112,7 +115,7 @@ function tile(book, onClick) {
       alt: '',
       // The thumbnail, not the original: a tile is 140px wide and the originals
       // run to 1200x1920. The detail card still shows the full image.
-      src: `/covers/${book.cover.type}/thumb/${book.cover.id}`,
+      src: thumbURL(book.cover),
     });
     // The cover file can disappear from disk under us; fall back rather than
     // leaving a broken image.
@@ -287,7 +290,7 @@ function editionButton(edition, type) {
 // The raw epub/m4b rows are deliberately absent: they record what the file
 // itself said, and rewriting them would falsify the record rather than correct
 // the catalog. What belongs to each file and IS curated -- its acquisition
-// date -- is here.
+// date -- is here. So is its cover, which replaces the picture the library shows.
 
 // Filled by loadFilters(), which the page already calls for the filter bars.
 let knownAuthors = [];
@@ -347,6 +350,33 @@ function authorsField(book) {
   };
 }
 
+// The cover goes on the file whose cover the library shows: the first ebook, or the
+// audiobook when there is no ebook. Like the rest of the form, it waits for Save.
+function coverField(book) {
+  const [type, id] = book.epub_id ? ['epub', book.epub_id] : ['m4b', book.m4b_id];
+  if (!id) return null;
+
+  const input = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
+  const preview = el('img', { className: 'f-cover', alt: 'The new cover', hidden: true });
+  const name = el('span', { className: 'f-hint' });
+  const choose = el('button', {
+    className: 'ghost', type: 'button', textContent: book.cover ? 'Replace cover' : 'Add cover',
+  });
+  choose.onclick = () => input.click();
+  input.onchange = () => {
+    const file = input.files[0];
+    URL.revokeObjectURL(preview.src);
+    preview.hidden = !file;
+    if (file) preview.src = URL.createObjectURL(file);
+    name.textContent = file ? `${file.name}, not saved yet` : '';
+  };
+  return {
+    node: el('div', { className: 'f-cover-row' }, preview, choose, name, input),
+    file: () => input.files[0],
+    url: `/api/admin/assets/${type}/${id}/cover`,
+  };
+}
+
 function editPanel(book, done) {
   const title = el('input', { type: 'text', className: 'f-input', value: book.title });
   const authors = authorsField(book);
@@ -379,6 +409,8 @@ function editPanel(book, done) {
     ...a,
     input: el('input', { type: 'date', className: 'f-input', value: a.edition.acquired_on || '' }),
   }));
+
+  const cover = coverField(book);
 
   const msg = el('p', { className: 'form-msg', hidden: true });
   const say = (text, bad = false) => {
@@ -449,6 +481,19 @@ function editPanel(book, done) {
         loadTags();
       }
 
+      if (cover?.file()) {
+        const body = new FormData();
+        body.append('file', cover.file());
+        const saved = await api(cover.url, { method: 'PUT', body });
+        if (!saved.ok) {
+          const err = await saved.json().catch(() => ({}));
+          say(`The cover did not save: ${err.detail || saved.status}`, true);
+          save.disabled = false;
+          cancel.disabled = false;
+          return;
+        }
+      }
+
       await open(book.id);  // re-read: series, credits and the strip all move
       reload();
     } catch {
@@ -471,6 +516,8 @@ function editPanel(book, done) {
     // the first chip's remove button.
     el('div', { className: 'f' },
       el('span', { className: 'f-label', textContent: 'Tags' }), tagsNode),
+    cover && el('div', { className: 'f' },
+      el('span', { className: 'f-label', textContent: 'Cover' }), cover.node),
     ...assets.map((a) => field(`Acquired · ${a.label}`, a.input)),
     msg,
     el('div', { className: 'form-actions' }, save, cancel));
@@ -505,7 +552,7 @@ function renderDetail(book) {
     // Also the thumbnail: .detail-cover is 180px wide (132 on a phone), so the
     // 400px copy is oversized for it already -- and it is the file the grid has
     // just cached, which is why the card's cover appears the moment it opens.
-    art.append(el('img', { alt: '', src: `/covers/${book.cover.type}/thumb/${book.cover.id}` }));
+    art.append(el('img', { alt: '', src: thumbURL(book.cover) }));
   } else {
     art.append(fallback(book));
   }

@@ -71,8 +71,8 @@ def _with_cover(book: dict[str, Any]) -> dict[str, Any]:
     """Attach the cover reference the UI should fetch: the book's epub cover if
     one was extracted, else its m4b cover, else nothing."""
     for asset_type, asset_id in (("epub", book["epub_id"]), ("m4b", book["m4b_id"])):
-        if asset_id and covers.find_cover(asset_type, asset_id):
-            book["cover"] = {"type": asset_type, "id": asset_id}
+        if asset_id and (cover := covers.ref(asset_type, asset_id)):
+            book["cover"] = cover
             return book
     book["cover"] = None
     return book
@@ -149,7 +149,8 @@ def cover_thumb(asset_type: AssetType, asset_id: int):
     path = thumb or covers.find_cover(asset_type, asset_id)
     if path is None:
         raise HTTPException(404, "no cover")
-    # A thumbnail is immutable for a given asset id, so it keeps the long life.
+    # A thumbnail keeps the long life, because a replaced one gets a new URL (see
+    # covers.ref).
     # The fallback does not: it is a stand-in for a file that may exist an hour
     # from now, and it is the full-size cover. Handing it out for a week would
     # pin megabytes of oversized images in the browser cache of anyone who
@@ -168,7 +169,7 @@ def cover(asset_type: AssetType, asset_id: int):
     path = covers.find_cover(asset_type, asset_id)
     if path is None:
         raise HTTPException(404, "no cover")
-    # Cover files are immutable for a given asset id.
+    # The long life is safe because a replaced cover gets a new URL (see covers.ref).
     return FileResponse(
         path,
         media_type=covers.media_type(path),

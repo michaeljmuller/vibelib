@@ -9,6 +9,9 @@ What is worth keeping is the curation: the resolved authors, the pseudonym
 links, the series order and the acquisition dates. The book files are in the
 book bucket and can be added again. The curation exists only in the database.
 
+The covers in data/covers are not in the backup. Most of them come out of the
+book files. A cover that an admin uploaded exists only in that directory.
+
 
 How it works
 ------------

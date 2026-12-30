@@ -1,4 +1,4 @@
-"""The API token: it reaches the date and tag operations and nothing else."""
+"""The API token: it reaches the date, tag and cover operations and nothing else."""
 
 import os
 
@@ -31,6 +31,10 @@ def _app() -> FastAPI:
 
     @app.put("/api/admin/assets/{asset_type}/{asset_id}/acquired-on")
     def set_date(asset_type: str, asset_id: int, admin: dict = Depends(auth.require_admin)):
+        return {"ok": True}
+
+    @app.put("/api/admin/assets/{asset_type}/{asset_id}/cover")
+    def set_cover(asset_type: str, asset_id: int, admin: dict = Depends(auth.require_admin)):
         return {"ok": True}
 
     @app.put("/api/admin/books/{book_id}/publication-date")
@@ -95,9 +99,11 @@ def test_scope_allows_the_date_operations(client):
         ("PUT", "/api/admin/tags/7"),
         ("DELETE", "/api/admin/tags/7"),
         ("PUT", "/api/admin/books/1311/tags"),
+        ("PUT", "/api/admin/assets/epub/42/cover"),
+        ("PUT", "/api/admin/assets/m4b/42/cover"),
     ],
 )
-def test_scope_allows_the_tag_operations(client, method, path):
+def test_scope_allows_the_tag_and_cover_operations(client, method, path):
     assert client.request(method, path, headers=bearer()).status_code == 200
 
 
@@ -116,6 +122,9 @@ def test_scope_allows_the_tag_operations(client, method, path):
         ("PUT", "/api/admin/assets/pdf/1/acquired-on"),
         ("DELETE", "/api/admin/assets/epub/1/acquired-on"),
         ("GET", "/api/books/1/extra"),
+        ("DELETE", "/api/admin/assets/epub/1/cover"),
+        ("PUT", "/api/admin/assets/pdf/1/cover"),
+        ("GET", "/covers/epub/1"),
     ],
 )
 def test_everything_else_is_refused(client, method, path):

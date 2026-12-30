@@ -52,13 +52,14 @@ keeps the process one command.
 API token
 ---------
 
-ADMIN_API_TOKEN in src/docker/.env lets a script correct dates and tags without a
-Google sign-in. It is optional; when it is unset, the app refuses every token
+ADMIN_API_TOKEN in src/docker/.env lets a script correct dates, tags and covers
+without a Google sign-in. It is optional; when it is unset, the app refuses every token
 request. It reaches only these operations:
 
 - search books, and read one book;
 - set the acquisition date of one epub or m4b;
 - set the publication date of one book;
+- replace the cover of one epub or m4b;
 - read the tag list, and add, change or delete a tag;
 - set the tags of one book.
 

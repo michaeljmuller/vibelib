@@ -70,11 +70,7 @@ def _file_side(conn, asset_type: str, asset_id: int, meta: dict | None) -> dict:
     is knowable instantly, while the other half costs a model call."""
     return {
         "raw_rows": summary.raw_rows(meta) if meta else [],
-        "cover": (
-            {"type": asset_type, "id": asset_id}
-            if covers.find_cover(asset_type, asset_id)
-            else None
-        ),
+        "cover": covers.ref(asset_type, asset_id),
     }
 
 

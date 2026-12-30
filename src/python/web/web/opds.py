@@ -147,11 +147,12 @@ def _book_entry(feed: ET.Element, book: dict[str, Any], epubs: list[dict[str, An
     found = ((e["id"], covers.find_cover("epub", e["id"])) for e in epubs)
     cover, path = next(((i, p) for i, p in found if p), (None, None))
     if cover is not None:
-        _link(entry, "http://opds-spec.org/image", f"/covers/epub/{cover}", covers.media_type(path))
+        v = f"?v={covers.version(path)}"  # a replaced cover gets a new URL
+        _link(entry, "http://opds-spec.org/image", f"/covers/epub/{cover}{v}", covers.media_type(path))
         # The thumbnail route serves the original when there is no thumbnail,
         # so it may be a PNG, but readers sniff the image and do not mind.
         _link(entry, "http://opds-spec.org/image/thumbnail",
-              f"/covers/epub/thumb/{cover}", "image/jpeg")
+              f"/covers/epub/thumb/{cover}{v}", "image/jpeg")
 
     many = len(epubs) > 1
     for n, epub in enumerate(epubs, 1):

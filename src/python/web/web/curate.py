@@ -19,16 +19,18 @@ itself said (see schema.sql) -- evidence, not curation. If an epub's dc:date is
 a reissue date, the book's publication_date is the thing to fix; rewriting the
 epub's would be falsifying the record of the file. Acquisition dates sit outside
 those tables for exactly this reason (migration 005), which is why they are here.
+A cover can be replaced too: that changes the picture the library shows, and not
+the one inside the file.
 """
 
 import datetime
 import logging
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
-from . import auth, db
+from . import auth, covers, db
 from .ingest import store
 from .ingest.apply import _resolve_person, _resolve_series
 from .ingest.normalize import norm_language, sort_title
@@ -206,3 +208,29 @@ def api_set_acquired_on(asset_type: str, asset_id: int, body: AcquiredOn):
         conn.commit()
     log.info("set %s:%s acquired_on to %s", asset_type, asset_id, body.acquired_on)
     return {"acquired_on": body.acquired_on}
+
+
+@router.put("/assets/{asset_type}/{asset_id}/cover")
+def api_set_cover(asset_type: str, asset_id: int, file: UploadFile = File(...)):
+    """Replace the cover of one file, or give it one.
+
+    Per asset, because that is how covers are stored. A book shows the cover of
+    its first epub, or of its audiobook when no epub has one.
+    """
+    if asset_type not in store.TABLES:
+        raise HTTPException(400, "asset_type must be epub or m4b")
+    with db.pool.connection() as conn:
+        exists = conn.execute(
+            f"SELECT 1 FROM {store.TABLES[asset_type]} WHERE id = %s", (asset_id,)
+        ).fetchone()
+    if exists is None:
+        raise HTTPException(404, "no such asset")
+    data = file.file.read(covers.MAX_UPLOAD_BYTES + 1)
+    if len(data) > covers.MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "That image is larger than 20 MB.")
+    try:
+        covers.replace(asset_type, asset_id, data)
+    except covers.BadImage as exc:
+        raise HTTPException(415, str(exc)) from None
+    log.info("replaced the cover of %s:%s", asset_type, asset_id)
+    return covers.ref(asset_type, asset_id)

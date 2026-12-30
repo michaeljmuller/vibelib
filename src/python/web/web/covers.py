@@ -3,7 +3,8 @@
 {WEB_COVERS_DIR}/{epub,m4b}/thumb/{asset_id}.jpg
 
 Read by the browse UI and by the resolver's cover-image fallback; written by
-web.ingest.pipeline, which is why the mount is no longer read-only.
+web.ingest.pipeline, which is why the mount is no longer read-only, and by
+replace(), when an admin uploads a better one.
 
 The originals run to 1200x1920 and average 200KB, but the grid draws them into
 a 140px-wide tile. Sending the original to fill a thumbnail meant ~12MB for a
@@ -16,7 +17,7 @@ import logging
 import os
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 log = logging.getLogger("uvicorn.error")
 
@@ -24,6 +25,14 @@ log = logging.getLogger("uvicorn.error")
 # a large window's auto-fill columns stretch to.
 THUMB_EDGE = 400
 THUMB_QUALITY = 82
+
+# An uploaded cover. The largest original so far is under 5 MB.
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+UPLOAD_FORMATS = ("JPEG", "PNG", "WEBP")
+
+
+class BadImage(ValueError):
+    """An upload that is not a usable cover. The message is for the admin."""
 
 
 def find_cover(asset_type: str, asset_id: int) -> Path | None:
@@ -50,6 +59,20 @@ def find_thumb(asset_type: str, asset_id: int) -> Path | None:
     return p if p.is_file() else None
 
 
+def ref(asset_type: str, asset_id: int) -> dict | None:
+    """What the browser needs to draw a cover, or None if there is not one.
+
+    Browsers keep a cover for a week. The version changes when the file does and
+    goes into the URL, so a replaced cover shows at once."""
+    path = find_cover(asset_type, asset_id)
+    return path and {"type": asset_type, "id": asset_id, "version": version(path)}
+
+
+def version(path: Path) -> str:
+    # A string: nanoseconds do not fit in a JavaScript number.
+    return format(path.stat().st_mtime_ns, "x")
+
+
 def media_type(path: Path) -> str:
     return "image/png" if path.suffix.lower() == ".png" else "image/jpeg"
 
@@ -57,8 +80,8 @@ def media_type(path: Path) -> str:
 def discard(asset_type: str, asset_id: int) -> None:
     """Remove the extracted cover for an asset whose row is being deleted.
 
-    Derived data, so losing it costs nothing -- reading the file again puts it
-    back. Leaving it behind, on the other hand, means a later asset that happens
+    An extracted cover can be read from the file again; an uploaded one is
+    gone, but so is the asset it was for. Leaving it behind, on the other hand, means a later asset that happens
     to reuse the id would wear the wrong picture."""
     covers_dir = os.environ.get("WEB_COVERS_DIR")
     if not covers_dir or asset_type not in ("epub", "m4b"):
@@ -96,9 +119,44 @@ def save(asset_type: str, asset_id: int, data: bytes | None) -> bool:
     return True
 
 
+def replace(asset_type: str, asset_id: int, data: bytes) -> None:
+    """Put an uploaded cover in place of the current one, or raise BadImage.
+
+    Stricter than save(): that one keeps whatever was in the file, because a
+    strange cover beats none. Here there may be a good cover to lose, so nothing
+    is touched until the upload has been decoded. A JPEG is stored as it came;
+    anything else becomes one, since .jpg is what every reader of this tree
+    expects."""
+    try:
+        with Image.open(io.BytesIO(data), formats=UPLOAD_FORMATS) as img:
+            img.load()
+            sideways = img.getexif().get(0x0112, 1) != 1  # a photo from a phone
+            if img.format != "JPEG" or sideways:
+                out = io.BytesIO()
+                ImageOps.exif_transpose(img).convert("RGB").save(out, "JPEG", quality=92, optimize=True)
+                data = out.getvalue()
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise BadImage("That is not a JPEG, PNG or WebP image.") from exc
+
+    directory = Path(os.environ["WEB_COVERS_DIR"]) / asset_type
+    directory.mkdir(parents=True, exist_ok=True)
+    # Written beside the old file and then moved over it, so a full disk cannot
+    # leave half a cover.
+    new = directory / f"{asset_id}.jpg.new"
+    try:
+        new.write_bytes(data)
+        os.replace(new, directory / f"{asset_id}.jpg")
+    finally:
+        new.unlink(missing_ok=True)
+    # With no thumbnail the grid shows the new original; with the old one still
+    # there it would go on showing the old cover.
+    (directory / "thumb" / f"{asset_id}.jpg").unlink(missing_ok=True)
+    write_thumb(asset_type, asset_id, data)
+
+
 def write_thumb(asset_type: str, asset_id: int, data: bytes) -> bool:
-    """Downscale one cover into thumb/{asset_id}.jpg. Used by save() and by
-    web.thumbs; returns whether a thumbnail is now on disk."""
+    """Downscale one cover into thumb/{asset_id}.jpg. Used by save(), replace()
+    and web.thumbs; returns whether a thumbnail is now on disk."""
     covers_dir = os.environ.get("WEB_COVERS_DIR")
     if not covers_dir:
         return False

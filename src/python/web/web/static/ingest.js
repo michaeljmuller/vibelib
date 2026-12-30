@@ -420,7 +420,7 @@ function cardNode(state) {
       side.cover
         ? el('div', { className: 'col-thumb' },
             el('img', { className: 'thumb', alt: '',
-                        src: `/covers/${side.cover.type}/thumb/${side.cover.id}` }))
+                        src: `/covers/${side.cover.type}/thumb/${side.cover.id}?v=${side.cover.version}` }))
         : null,
     ),
     tagsNode(card),

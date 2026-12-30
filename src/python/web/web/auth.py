@@ -87,15 +87,16 @@ def check_dev_user() -> None:
 # --- the API token ------------------------------------------------------------
 #
 # Set ADMIN_API_TOKEN and a script can send `Authorization: Bearer <token>`
-# instead of signing in with Google. It exists so that dates and tags can be
-# corrected in bulk (acquisition dates from purchase histories, publication dates
-# the files state, tags across a series), by a tool rather than by hand.
+# instead of signing in with Google. It exists so that dates, tags and covers
+# can be corrected in bulk (acquisition dates from purchase histories, publication
+# dates the files state, tags across a series), by a tool rather than by hand.
 #
 # It is not an admin login. It reaches only the operations in TOKEN_SCOPE: find a
 # book, read its files, dates and tags, set a file's acquisition date, set a book's
-# publication date, set a book's tags, and edit the tag list. Everything else is a
-# 403 for a token request, including any route added later, so a leaked token can
-# at worst spoil dates and tags, which a backup restores.
+# publication date, set a book's tags, edit the tag list, and replace a cover.
+# Everything else is a 403 for a token request, including any route added later, so
+# a leaked token can at worst spoil dates and tags, which a backup restores, and
+# covers, which it does not: the original is still inside the book file.
 # It cannot add people to the allowlist,
 # relink or delete books, start an ingest, or download a book.
 #
@@ -111,6 +112,7 @@ TOKEN_SCOPE = (
     ("GET", re.compile(r"/api/books")),
     ("GET", re.compile(r"/api/books/\d+")),
     ("PUT", re.compile(r"/api/admin/assets/(epub|m4b)/\d+/acquired-on")),
+    ("PUT", re.compile(r"/api/admin/assets/(epub|m4b)/\d+/cover")),
     ("PUT", re.compile(r"/api/admin/books/\d+/publication-date")),
     ("GET", re.compile(r"/api/tags")),
     ("PUT", re.compile(r"/api/admin/books/\d+/tags")),
@@ -133,7 +135,7 @@ def check_api_token() -> None:
             f"{MIN_TOKEN_LENGTH}. Generate one with: openssl rand -hex 32"
         )
     if API_TOKEN:
-        log.info("ADMIN_API_TOKEN is set: token requests may change dates and tags.")
+        log.info("ADMIN_API_TOKEN is set: token requests may change dates, tags and covers.")
 
 
 def token_allows(method: str, path: str) -> bool:

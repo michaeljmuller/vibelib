@@ -351,6 +351,12 @@ main { padding: 20px; }
 .f-pair { display: flex; flex-wrap: wrap; gap: 12px; }
 .f-pair .f { flex: 1 1 200px; }
 
+/* The hint is the name of the chosen file, which can be long. */
+.f-cover-row { display: flex; align-items: center; gap: 10px; }
+.f-cover-row > button { flex: none; }
+.f-cover-row > .f-hint { min-width: 0; overflow-wrap: anywhere; }
+.f-cover { flex: none; width: 60px; border-radius: 4px; }
+
 .f-authors { display: flex; flex-direction: column; gap: 6px; }
 .f-author { display: flex; gap: 6px; }
 .f-author .f-input { flex: 1; min-width: 0; }
