@@ -6,6 +6,7 @@ new features:
   - the extraction queue runs on a worker thread, so it survives leaving the page
   - nothing is written until you accept; cancel leaves no trace
  - tags (done; design in design.txt)
+  - tag the existing library (src/sql/fixes: starting-tags.sql, then book-tags.sql)
  - rating (and sort by rating)
  - user administration
  - user preferences (default sort order)
@@ -34,6 +35,17 @@ to clean up:
  - series membership
   - dup series #
   - holes
+ - fix the language on most of the books not marked en
+  - en-GB: Catching Fire, Dragongirl, Dragon's Time, Plum Punch: The Life of
+    Writers, Uncle Dynamite
+  - en-US: A Drop of Corruption, Beware of Chicken 4, Operation Bounce House
+  - und (unknown): A Game of Thrones
+  - es: Anatema (the text is English, so the title is really Anathem)
+  - right already: Assistente do Vilão (pt-PT), 10 mini-stories in
+    Portuguese (pt; half in English)
+ - Passport to Peril is by a different Robert B. Parker (1905-1955), not the
+   Spenser one. It needs its own author record; people.disambiguator tells
+   the two apart
  - missing audiobooks (archmage's ire, for example)
  - mark series that are complete
  - missing covers
