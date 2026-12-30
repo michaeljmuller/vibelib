@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, covers, curate, db, migrate, opds, s3
+from . import auth, covers, curate, db, migrate, opds, s3, tags
 from .ingest import api as ingest_api
 from .ingest.worker import worker as ingest_worker
 
@@ -63,6 +63,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(ingest_api.router)
 app.include_router(curate.router)
+app.include_router(tags.router)
 app.include_router(opds.router)
 
 
@@ -84,6 +85,7 @@ def api_books(
     series_id: int | None = None,
     language: str | None = None,
     format: AssetType | None = None,
+    tag_id: list[int] = Query([]),  # repeatable; a book must match every one
     sort: Literal["title", "date", "series", "acquired"] | None = None,
     limit: int = Query(60, ge=1, le=200),
     offset: int = Query(0, ge=0),
@@ -94,6 +96,7 @@ def api_books(
         series_id=series_id,
         language=language,
         fmt=format,
+        tag_ids=tag_id,
         sort=sort,
         limit=limit,
         offset=offset,
@@ -127,6 +130,11 @@ def api_series():
 @app.get("/api/languages")
 def api_languages():
     return db.list_languages()
+
+
+@app.get("/api/tags")
+def api_tags():
+    return db.list_tags()
 
 
 @app.get("/covers/{asset_type}/thumb/{asset_id}")
@@ -271,6 +279,11 @@ def login_page():
 @app.get("/admin")
 def admin_page(admin: dict = Depends(auth.require_admin)):
     return page("admin.html")
+
+
+@app.get("/tags")
+def tags_page(admin: dict = Depends(auth.require_admin)):
+    return page("tags.html")
 
 
 @app.get("/ingest")

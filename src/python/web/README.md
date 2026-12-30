@@ -27,11 +27,12 @@ util/test.sh         # unit tests, inside the image
 
 | Route | |
 | --- | --- |
-| `GET /api/books` | paginated list: `q`, `author_id`, `series_id`, `language`, `format=epub\|m4b`, `sort=title\|date\|series\|acquired`, `limit`, `offset` |
+| `GET /api/books` | paginated list: `q`, `author_id`, `series_id`, `language`, `format=epub\|m4b`, `tag_id` (repeatable; a book must match every one), `sort=title\|date\|series\|acquired`, `limit`, `offset` |
 | `GET /api/books/{id}` | detail: editions (with size, duration, narrators), description, series siblings |
 | `GET /api/authors` | id, name, book count |
 | `GET /api/series` | id, name, book count, `highest_position`, `is_complete` |
 | `GET /api/languages` | language code, book count |
+| `GET /api/tags` | id, name, parent ids, book counts |
 | `GET /api/me` | the signed-in user |
 | `GET /covers/{epub\|m4b}/{asset_id}` | cover image; 404 when none was extracted |
 | `GET /download/{epub\|m4b}/{asset_id}` | the file itself, streamed; honors Range so players can seek |
@@ -41,6 +42,8 @@ Admins only:
 | Route | |
 | --- | --- |
 | `GET/POST /api/users`, `DELETE /api/users/{id}` | the sign-in allowlist |
+| `POST /api/admin/tags`, `PUT/DELETE /api/admin/tags/{id}` | the tag list; see `docs/design.txt` |
+| `PUT /api/admin/books/{id}/tags` | replace a book's tags |
 | `GET /api/admin/ingest/*` | adding books — see below |
 
 `q` matches title, author name, and series name, served by the trigram indexes

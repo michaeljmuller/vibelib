@@ -5,7 +5,7 @@ new features:
   - extraction + resolution are the old loader/resolver, now src/python/web/web/ingest
   - the extraction queue runs on a worker thread, so it survives leaving the page
   - nothing is written until you accept; cancel leaves no trace
- - tags
+ - tags (done; design in design.txt)
  - rating (and sort by rating)
  - user administration
  - user preferences (default sort order)

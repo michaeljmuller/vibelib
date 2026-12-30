@@ -13,6 +13,7 @@
     <div class="filters">
       <select id="series"><option value="">All series</option></select>
       <select id="author"><option value="">All authors</option></select>
+      <button id="tags-toggle" type="button" aria-expanded="false" aria-controls="tag-filter">Tags</button>
       <select id="language"><option value="">All languages</option></select>
       <select id="format">
         <option value="">Any format</option>
@@ -31,12 +32,14 @@
     <div class="account">
       <span id="whoami" class="whoami"></span>
       <a id="add-books" class="signout" href="/ingest" hidden>Add books</a>
+      <a id="edit-tags" class="signout" href="/tags" hidden>Edit tags</a>
       <a id="guests" class="signout" href="/admin" hidden>Accounts</a>
       <a class="signout" href="/auth/logout">Sign out</a>
     </div>
   </header>
 
   <main>
+    <div id="tag-filter" class="tag-line"></div>
     <p id="count" class="count"></p>
     <div id="grid" class="grid"></div>
     <div id="sentinel"></div>
@@ -55,6 +58,7 @@
   <datalist id="series-list"></datalist>
   <datalist id="language-list"></datalist>
 
+  <script src="/static/tag-chooser.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

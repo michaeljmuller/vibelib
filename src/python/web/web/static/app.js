@@ -10,12 +10,15 @@ const els = {
   search: document.getElementById('search'),
   series: document.getElementById('series'),
   author: document.getElementById('author'),
+  tagsToggle: document.getElementById('tags-toggle'),
+  tagFilter: document.getElementById('tag-filter'),
   language: document.getElementById('language'),
   format: document.getElementById('format'),
   sort: document.getElementById('sort'),
   whoami: document.getElementById('whoami'),
   guests: document.getElementById('guests'),
   addBooks: document.getElementById('add-books'),
+  editTags: document.getElementById('edit-tags'),
 };
 
 // `generation` counts reloads. Typing a search fires one per keystroke-pause,
@@ -156,7 +159,33 @@ function query() {
     sort: els.sort.value,
   };
   for (const [k, v] of Object.entries(filters)) if (v) p.set(k, v);
+  for (const tag of activeTags) p.append('tag_id', tag.id);
   return p;
+}
+
+// The tags being filtered on. The chooser is behind the Tags button; while it is
+// closed, what is selected shows as chips.
+let activeTags = [];
+let tagListOpen = false;
+
+function drawTagFilter() {
+  els.tagsToggle.setAttribute('aria-expanded', tagListOpen);
+  els.tagFilter.className = tagListOpen ? 'tag-chooser' : 'tag-line';
+  if (tagListOpen) {
+    drawTagChooser(els.tagFilter, activeTags, filterByTags, { counts: true });
+    return;
+  }
+  els.tagFilter.replaceChildren(...activeTags.map((tag) => {
+    const remove = el('button', { type: 'button', textContent: '×', title: `Remove ${tag.name}` });
+    remove.onclick = () => filterByTags(activeTags.filter((t) => t !== tag));
+    return el('span', { className: 'chip' }, tag.name, remove);
+  }));
+}
+
+function filterByTags(tags) {
+  activeTags = tags;
+  drawTagFilter();
+  reload();
 }
 
 async function loadPage() {
@@ -255,6 +284,7 @@ function editionButton(edition, type) {
 // Filled by loadFilters(), which the page already calls for the filter bars.
 let knownAuthors = [];
 let knownSeries = [];
+let knownTags = [];
 
 function field(label, control, hint) {
   return el('label', { className: 'f' },
@@ -323,6 +353,14 @@ function editPanel(book, done) {
   const lang = el('input', { type: 'text', className: 'f-input f-narrow', value: book.language || '' });
   lang.setAttribute('list', 'language-list');
 
+  let tags = book.tags;
+  const tagsNode = el('div', { className: 'tag-chooser' });
+  const setTags = (chosen) => {
+    tags = chosen;
+    drawTagChooser(tagsNode, tags, setTags);
+  };
+  setTags(tags);
+
   // One per file, because that is how the date is stored and what it means:
   // the "Acquired" line on the card is the earliest across a book's files, and
   // for about one book in nine the ebook and the audiobook genuinely differ.
@@ -386,6 +424,23 @@ function editPanel(book, done) {
         });
       }
 
+      const ids = (list) => list.map((t) => t.id).sort();
+      if (ids(tags).join() !== ids(book.tags).join()) {
+        const saved = await api(`/api/admin/books/${book.id}/tags`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tag_ids: ids(tags) }),
+        });
+        if (!saved.ok) {
+          const err = await saved.json().catch(() => ({}));
+          say(`The tags did not save: ${err.detail || saved.status}`, true);
+          save.disabled = false;
+          cancel.disabled = false;
+          return;
+        }
+        loadTags();
+      }
+
       await open(book.id);  // re-read: series, credits and the strip all move
       reload();
     } catch {
@@ -404,6 +459,10 @@ function editPanel(book, done) {
     el('div', { className: 'f-pair' },
       field('Publication date', published),
       field('Language', lang, 'e.g. en, pt-PT')),
+    // Not field(): that is a <label>, and a click anywhere in one would press
+    // the first chip's remove button.
+    el('div', { className: 'f' },
+      el('span', { className: 'f-label', textContent: 'Tags' }), tagsNode),
     ...assets.map((a) => field(`Acquired · ${a.label}`, a.input)),
     msg,
     el('div', { className: 'form-actions' }, save, cancel));
@@ -473,6 +532,21 @@ function renderDetail(book) {
     acquired(book.acquired_on),
   ].filter(Boolean);
   if (facts.length) meta.append(el('p', { className: 'facts', textContent: facts.join(' · ') }));
+
+  if (book.tags.length) {
+    // The broader tags that follow from the chosen ones are tags of the book like any
+    // other; only the edit form tells them apart.
+    const all = byName([...book.tags, ...book.inherited_tags]);
+    const chip = (tag) => {
+      const node = el('button', { className: 'chip', type: 'button', textContent: tag.name });
+      node.onclick = () => {
+        closeDetail();
+        filterByTags([tag]);
+      };
+      return node;
+    };
+    meta.append(el('div', { className: 'tag-line' }, ...all.map(chip)));
+  }
 
   const downloads = el('div', { className: 'downloads' });
   for (const e of book.epubs) downloads.append(editionButton(e, 'epub'));
@@ -580,6 +654,13 @@ async function loadFilters() {
   );
 }
 
+// Apart from the rest because it runs again after a book's tags are edited, which
+// changes the counts.
+async function loadTags() {
+  knownTags = await getJSON('/api/tags');
+  drawTagFilter();
+}
+
 let debounce;
 els.search.oninput = () => {
   clearTimeout(debounce);
@@ -587,12 +668,18 @@ els.search.oninput = () => {
 };
 for (const id of ['series', 'author', 'language', 'format', 'sort']) els[id].onchange = reload;
 
+els.tagsToggle.onclick = () => {
+  tagListOpen = !tagListOpen;
+  drawTagFilter();
+};
+
 document.querySelector('.brand').onclick = (e) => {
   e.preventDefault();
   els.search.value = '';
   for (const id of ['series', 'author', 'language', 'format']) els[id].value = '';
   els.sort.value = 'acquired';
-  reload();
+  tagListOpen = false;
+  filterByTags([]);  // reloads
 };
 
 document.querySelector('.detail-backdrop').onclick = closeDetail;
@@ -620,10 +707,12 @@ async function loadAccount() {
   // they would only refuse.
   els.guests.hidden = !is_admin;
   els.addBooks.hidden = !is_admin;
+  els.editTags.hidden = !is_admin;
 }
 
 const account = loadAccount();
 loadFilters();
+loadTags();
 loadPage();
 // Deep link waits on the account: whether the card gets its admin controls is
 // decided while it renders, and rendering first would silently omit them.

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>vibelib &mdash; tags</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">vibelib</a>
+    <span class="crumb">Tags</span>
+    <div class="account">
+      <a class="signout" href="/">Back to library</a>
+    </div>
+  </header>
+
+  <main class="admin">
+    <p class="lede">
+      A tag can be under broader ones. A book tagged &ldquo;grimdark&rdquo; is also
+      found under &ldquo;fantasy&rdquo; when grimdark is under fantasy, so give a book
+      only the most specific tag.
+    </p>
+
+    <form id="add" class="tag-form"></form>
+    <p id="msg" class="msg" hidden></p>
+
+    <table class="users">
+      <thead>
+        <tr><th>Tag</th><th>Books</th><th></th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="empty" class="empty" hidden>No tags yet.</p>
+  </main>
+
+  <script src="/static/tags.js"></script>
+</body>
+</html>

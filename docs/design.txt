@@ -22,3 +22,145 @@ will be represented as an integer (whole number, no decimal).  Interstitial book
 can have no series number and their position can be inferred based on publication date, if desired.  Or they can be left off
 the series, and just considered books in the same "universe".  I am not going to try to represent universes.
 
+
+Tags
+====
+
+Status: the first version was built in December 2026.
+
+A tag is a label on a book, for example "grimdark", "hugo winner" or "humor".
+This section is for the developer who changes tags and for the library owner.
+
+
+What tags do
+------------
+
+- A tag belongs to the abstract book, not to a file. The ebook and the
+  audiobook of one book share the same tags.
+- Tags come from one controlled list. An admin adds a tag to the list before
+  anyone can put it on a book. This prevents "sci-fi", "SF" and "science
+  fiction" from becoming three tags.
+- A tag can have parents, which are broader tags. It can have none, one or
+  several.
+- An admin puts only the most specific tag on a book. A search for a parent
+  also finds the book.
+- Tags are the same for every user of the library. Only admins change them.
+
+Examples:
+
+    tag               parents
+    fantasy           fiction
+    grimdark          brutal, fantasy
+    romantasy         fantasy, romance
+    litRPG            fiction
+    award winner      award nominee
+    hugo nominee      award nominee
+    hugo winner       hugo nominee, award winner
+    humor             (none)
+    excellent prose   (none)
+
+A book with the tag "hugo winner" is found under "hugo winner", "hugo nominee",
+"award winner" and "award nominee". Nebula and Stabby tags follow the same
+pattern.
+
+A tag gets a parent only when the link is always true. Grimdark is always
+fantasy. LitRPG is sometimes science fiction, so its only parent is "fiction". A
+LitRPG book also gets "fantasy" or "science fiction" when one of them applies.
+
+
+Tables
+------
+
+    CREATE TABLE tags (
+        id    SERIAL PRIMARY KEY,
+        name  TEXT NOT NULL
+    );
+    CREATE UNIQUE INDEX idx_tags_name ON tags(lower(name));
+
+    CREATE TABLE tag_parents (
+        tag_id     INT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+        parent_id  INT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+        PRIMARY KEY (tag_id, parent_id),
+        CHECK (tag_id <> parent_id)
+    );
+    CREATE INDEX idx_tag_parents_parent_id ON tag_parents(parent_id);
+
+    CREATE TABLE book_tags (
+        book_id  INT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+        tag_id   INT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+        PRIMARY KEY (book_id, tag_id)
+    );
+    CREATE INDEX idx_book_tags_tag_id ON book_tags(tag_id);
+
+The raw values in epubs.subject and m4bs.genre do not change. They describe the
+files. Tags are the library owner's own labels, so they stay separate.
+
+
+Search
+------
+
+The search first collects the wanted tag and every tag below it. Then it finds
+the books that have any of those tags:
+
+    WITH RECURSIVE wanted AS (
+        SELECT id FROM tags WHERE id = <tag>
+      UNION
+        SELECT tp.tag_id
+        FROM tag_parents tp JOIN wanted ON tp.parent_id = wanted.id
+    )
+    SELECT DISTINCT book_id FROM book_tags
+    WHERE tag_id IN (SELECT id FROM wanted);
+
+A filter with several tags finds the books that match all of them. For example,
+"fantasy" and "award winner" together find only fantasy books that won an
+award.
+
+This query was tested in PostgreSQL 16 with generated data. It took less than
+1 ms for 1,400 books and about 16 ms for 140,000 books. In the app, a filter
+with three tags took about 2 ms on a copy of the library with 1,338 books.
+
+A loop in the parents does not stop the query, but the search then returns too
+many books. The app refuses a parent that creates a loop (web/tags.py).
+
+
+First version
+-------------
+
+1. A migration that creates the three tables (009_tags.sql).
+2. An admin page, /tags, that adds, renames and deletes tags, and sets their parents.
+   It shows the tags as a tree. A tag with two parents is listed under both.
+   Before it deletes a tag, the page shows how many books have it.
+3. Tags in the edit form of a book. The book page shows the inherited tags
+   in the same way as the chosen ones. A click on a tag filters the library.
+4. A tag filter in the library and in GET /api/books.
+
+The filter and the edit form show the available tags on the left, as an
+alphabetical tree, and the selected tags on the right. The tree starts with the
+top-level tags. When a tag is chosen, its sub-tags appear under it. When a
+sub-tag is chosen, the broader tag is no longer chosen, but its other sub-tags
+stay available. A book can have "cozy fantasy" and "progression fantasy".
+
+
+Rejected options
+----------------
+
+- Independent tags with no parents. A book with only the tag "grimdark" does
+  not appear in a search for "fantasy".
+- One parent for each tag (a parent_id column). "hugo winner" needs two
+  parents.
+- Every inherited tag stored on the book. The search is slightly faster, but a
+  change to the parents then requires an update of many books. After "grimdark"
+  is removed from a book, it is also not clear if "fantasy" must stay.
+- A view that lists every inherited tag of every book. It is simple to query,
+  but it took about 340 ms for 140,000 books.
+- A separate table for awards, with the year and the category. The library
+  owner does not need those details.
+
+
+Deferred
+--------
+
+- Tags that a model suggests when a book is added, or for existing books.
+- Tags in the OPDS catalog.
+- Tags that belong to one user. Until then, an opinion such as "excellent
+  prose" is visible to everyone.

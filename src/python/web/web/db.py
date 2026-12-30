@@ -67,6 +67,7 @@ def _filters(
     series_id: int | None,
     language: str | None,
     fmt: str | None,
+    tag_ids: list[int] | None = None,
 ) -> tuple[str, list[Any]]:
     clauses: list[str] = []
     params: list[Any] = []
@@ -99,6 +100,20 @@ def _filters(
         clauses.append("e.epub_id IS NOT NULL")
     elif fmt == "m4b":
         clauses.append("m.m4b_id IS NOT NULL")
+    # One clause per tag, so a book must match them all. Each looks up the tag and
+    # everything below it first, which is a handful of rows, and only then books.
+    for tag_id in tag_ids or ():
+        clauses.append(
+            """b.id IN (
+                WITH RECURSIVE wanted AS (
+                    SELECT %s::int AS id
+                    UNION
+                    SELECT tp.tag_id FROM tag_parents tp
+                    JOIN wanted ON tp.parent_id = wanted.id
+                )
+                SELECT bt.book_id FROM book_tags bt JOIN wanted ON bt.tag_id = wanted.id)"""
+        )
+        params.append(tag_id)
 
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     return where, params
@@ -110,11 +125,12 @@ def list_books(
     series_id: int | None = None,
     language: str | None = None,
     fmt: str | None = None,
+    tag_ids: list[int] | None = None,
     sort: str | None = None,
     limit: int = 60,
     offset: int = 0,
 ) -> dict[str, Any]:
-    where, params = _filters(q, author_id, series_id, language, fmt)
+    where, params = _filters(q, author_id, series_id, language, fmt, tag_ids)
     # Newest first, because the usual question is "what's turned up lately?" --
     # except when browsing a single series, where reading order is the useful order.
     if sort is None:
@@ -180,6 +196,8 @@ def get_book(book_id: int) -> dict[str, Any] | None:
             ),
             None,
         )
+
+        book["tags"], book["inherited_tags"] = _book_tags(conn, book_id)
 
         if book["series_id"]:
             book["siblings"] = conn.execute(
@@ -286,6 +304,49 @@ def list_reader_books() -> list[dict[str, Any]]:
                    WHERE ba.book_id = b.id
                ) a ON TRUE
                ORDER BY e.added DESC, e.acquired_on DESC NULLS LAST, b.sort_title"""
+        ).fetchall()
+
+
+def _book_tags(conn, book_id: int) -> tuple[list[dict], list[dict]]:
+    """The tags chosen for a book, and the broader ones that follow from them."""
+    rows = conn.execute(
+        """WITH RECURSIVE found AS (
+               SELECT tag_id AS id FROM book_tags WHERE book_id = %s
+               UNION
+               SELECT tp.parent_id FROM tag_parents tp JOIN found ON tp.tag_id = found.id
+           )
+           SELECT t.id, t.name, EXISTS (
+                      SELECT 1 FROM book_tags bt WHERE bt.book_id = %s AND bt.tag_id = t.id
+                  ) AS chosen
+           FROM found JOIN tags t ON t.id = found.id
+           ORDER BY lower(t.name)""",
+        (book_id, book_id),
+    ).fetchall()
+    chosen, inherited = [], []
+    for row in rows:
+        (chosen if row["chosen"] else inherited).append({"id": row["id"], "name": row["name"]})
+    return chosen, inherited
+
+
+def list_tags() -> list[dict[str, Any]]:
+    """Every tag. book_count is what a filter on it finds, so it includes books
+    tagged with something narrower; direct_count is the books with the tag itself."""
+    with pool.connection() as conn:
+        return conn.execute(
+            """WITH RECURSIVE below AS (
+                   SELECT id AS tag_id, id AS narrower_id FROM tags
+                   UNION
+                   SELECT below.tag_id, tp.tag_id FROM below
+                   JOIN tag_parents tp ON tp.parent_id = below.narrower_id
+               )
+               SELECT t.id, t.name,
+                      ARRAY(SELECT parent_id FROM tag_parents
+                            WHERE tag_id = t.id ORDER BY parent_id) AS parent_ids,
+                      (SELECT count(DISTINCT bt.book_id) FROM below
+                       JOIN book_tags bt ON bt.tag_id = below.narrower_id
+                       WHERE below.tag_id = t.id) AS book_count,
+                      (SELECT count(*) FROM book_tags WHERE tag_id = t.id) AS direct_count
+               FROM tags t ORDER BY lower(t.name)"""
         ).fetchall()
 
 
