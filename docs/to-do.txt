@@ -9,6 +9,8 @@ new features:
   - suggest tags when a book is added (done)
   - tag the existing library (src/sql/fixes: starting-tags.sql, then book-tags.sql)
   - improve / automate tagging of awards to books as they're ingested
+   - maybe no code at all: ask claude to look up and add the awards for new
+     books when it sets their acquisition dates (ADMIN_API_TOKEN allows both)
  - book recommender
   - holes in a series
   - new books in a series where the library has many of the others
