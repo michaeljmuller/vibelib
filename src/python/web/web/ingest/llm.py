@@ -104,6 +104,7 @@ class Adjudication(BaseModel):
     authors: list[PersonRef]
     narrators: list[PersonRef]
     pseudonym_proposals: list[PseudonymProposal]
+    tags: list[str]  # names from the library's own list; see tagging.py
     acquired_on: str | None  # only when a reviewer correction states one
     metadata_insufficient: bool
     confidence: float
@@ -174,6 +175,8 @@ is a reviewer correction that states one ("acquired July 27", "I bought this \
 last year"): then give it as ISO YYYY-MM-DD, resolving a partial date against \
 the `today` you were given. A correction about acquisition must never change \
 publication_date, and vice versa.
+- tags: chosen from the library's tag list, when one is given after these rules; \
+otherwise an empty list. Uncertainty about tags does not lower `confidence`.
 - Narrators are people too, and may be the same person as an author \
 (self-narrated) — if so, link the same person for both roles.
 - confidence: the probability (0.0-1.0) that a human reviewer would accept \
@@ -193,6 +196,20 @@ confidence low.
 """
 
 
+def _system(text: str, tag_prompt: str | None) -> list[dict[str, Any]]:
+    """The rules, then the tag list. Each is cached up to its own end, so an edited
+    tag list does not cost the rules in front of it."""
+    return [
+        {
+            "type": "text",
+            "text": part,
+            "cache_control": {"type": "ephemeral", "ttl": "1h"},
+        }
+        for part in (text, tag_prompt)
+        if part
+    ]
+
+
 def revise(
     client: anthropic.Anthropic,
     meta: dict[str, Any],
@@ -200,6 +217,7 @@ def revise(
     prior_proposal: dict[str, Any],
     instruction: str,
     acquired_on: datetime.date,
+    tag_prompt: str | None = None,
 ) -> tuple["Adjudication", dict[str, int]]:
     """Revise a prior proposal per a human reviewer's plain-language correction.
     Same schema and system prompt as adjudicate(); the correction is
@@ -217,19 +235,17 @@ def revise(
     }
     response = client.messages.parse(
         model=model_id(),
-        max_tokens=4096,
-        system=[
-            {
-                "type": "text",
-                "text": SYSTEM_PROMPT
-                + "\nA human reviewer has corrected your previous proposal for "
-                "this asset. Produce the full revised mapping. The reviewer's "
-                "correction is authoritative — apply it exactly, keep everything "
-                "they didn't mention, and set confidence to reflect the revised "
-                "mapping.",
-                "cache_control": {"type": "ephemeral", "ttl": "1h"},
-            }
-        ],
+        max_tokens=8192,
+        system=_system(
+            SYSTEM_PROMPT
+            + "\nA human reviewer has corrected your previous proposal for "
+            "this asset. Produce the full revised mapping. The reviewer's "
+            "correction is authoritative — apply it exactly, keep everything "
+            "they didn't mention, and set confidence to reflect the revised "
+            "mapping. The tags in the previous proposal include the reviewer's own "
+            "edits: keep them unless the correction affects them.",
+            tag_prompt,
+        ),
         messages=[
             {
                 "role": "user",
@@ -302,6 +318,7 @@ def adjudicate(
     meta: dict[str, Any],
     candidates: dict[str, Any],
     cover_path: Path | None = None,
+    tag_prompt: str | None = None,
 ) -> tuple[Adjudication, dict[str, int]]:
     """One structured call; returns the decision and token usage."""
     payload = {
@@ -326,14 +343,8 @@ def adjudicate(
 
     response = client.messages.parse(
         model=model_id(),
-        max_tokens=4096,
-        system=[
-            {
-                "type": "text",
-                "text": SYSTEM_PROMPT,
-                "cache_control": {"type": "ephemeral", "ttl": "1h"},
-            }
-        ],
+        max_tokens=8192,
+        system=_system(SYSTEM_PROMPT, tag_prompt),
         messages=[{"role": "user", "content": content}],
         output_format=Adjudication,
     )

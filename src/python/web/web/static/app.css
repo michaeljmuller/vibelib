@@ -623,7 +623,7 @@ button:disabled { opacity: .45; cursor: default; }
 .card { padding: 0 14px 14px; border-top: 1px solid var(--line); }
 .card-cols { display: flex; gap: 24px; padding-top: 12px; }
 .card-cols .col { flex: 1; min-width: 0; }
-.card-cols .col h3 {
+.card-cols .col h3, .card-tags h3 {
   margin: 0 0 8px;
   font-size: 11px;
   font-weight: 600;
@@ -866,3 +866,6 @@ button.tag-row:hover, button.tag-row:focus-visible { outline: none; background: 
 .users .tag-name { padding-left: calc(var(--depth) * 24px); }
 .tag-name.nested::before { content: "└"; margin-right: 8px; color: var(--muted); }
 .tag-name .also { margin-left: 10px; color: var(--muted); font-size: 12px; }
+
+/* The suggested tags on the card of a book being added. */
+.card-tags { margin-top: 14px; }

@@ -24,7 +24,7 @@ import anthropic
 import psycopg
 
 from .. import covers
-from . import candidates, llm, store
+from . import candidates, llm, store, tagging
 from .normalize import title_is_junk
 
 log = logging.getLogger("uvicorn.error")
@@ -75,7 +75,9 @@ def propose(
 
     # Tier 1: free exact match.
     proposal = candidates.exact_match(conn, meta)
+    tags = tagging.all_tags(conn)
     if proposal is not None:
+        tagging.attach(conn, proposal, [], tags)
         return Outcome(
             asset_type, asset_id, proposal=proposal, method="exact", confidence=1.0
         )
@@ -85,6 +87,7 @@ def propose(
         client = anthropic.Anthropic()
     usage_total: dict[str, int] = {}
     cands = candidates.get_candidates(conn, meta)
+    tag_prompt = tagging.prompt(tags)
     method = "llm"
     cover = (
         covers.find_cover(asset_type, asset_id)
@@ -95,7 +98,9 @@ def propose(
         method = "llm_cover"
 
     try:
-        adj, usage = llm.adjudicate(client, meta, cands, cover_path=cover)
+        adj, usage = llm.adjudicate(
+            client, meta, cands, cover_path=cover, tag_prompt=tag_prompt
+        )
         _add_usage(usage_total, usage)
 
         # Fallback: text metadata was insufficient and we have a cover we
@@ -106,11 +111,14 @@ def propose(
         ):
             cover = covers.find_cover(asset_type, asset_id)
             if cover is not None:
-                adj, usage = llm.adjudicate(client, meta, cands, cover_path=cover)
+                adj, usage = llm.adjudicate(
+                    client, meta, cands, cover_path=cover, tag_prompt=tag_prompt
+                )
                 _add_usage(usage_total, usage)
                 method = "llm_cover"
 
         proposal = llm.to_proposal(adj)
+        tagging.attach(conn, proposal, adj.tags, tags)
     except anthropic.APIError:
         raise  # the caller turns this into a 502; it is worth retrying
     except Exception as exc:  # malformed adjudication -> say so, do not crash

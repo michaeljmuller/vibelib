@@ -10,6 +10,7 @@ from typing import Any
 
 import psycopg
 
+from . import tagging
 from .candidates import find_person_exact, find_series_exact
 from .normalize import norm_person
 from .normalize import sort_name as make_sort_name
@@ -328,6 +329,7 @@ def apply_proposal(
             if i not in dropped
         ]
         book_id = _resolve_book(conn, proposal["book"], author_ids)
+        tagging.save(conn, book_id, proposal.get("tag_ids", []))
 
         join, fk = {
             "epub": ("book_epubs", "epub_id"),

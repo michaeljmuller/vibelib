@@ -35,6 +35,9 @@ let nextUpload = 1;
 // The one open proposal, or null. Never on the server.
 let open = null;
 
+// The tag list, for the chooser on the card. Read again for every proposal.
+let knownTags = [];
+
 // The row whose Remove button is waiting to be confirmed, and what went wrong
 // the last time one was. Also never on the server: an unconfirmed removal, like
 // an unaccepted proposal, has changed nothing.
@@ -322,6 +325,24 @@ const rowNode = (row) =>
     ),
   );
 
+// The suggested tags, to correct before accepting. The choice is kept in the proposal,
+// so it survives a redraw and goes along with Request changes and Accept. There is no
+// tag_ids when the book already has tags: those are listed as a row instead.
+function tagsNode(card) {
+  if (!card?.proposal.tag_ids) return null;
+  const chooser = el('div', { className: 'tag-chooser' });
+  const draw = () => drawTagChooser(
+    chooser,
+    knownTags.filter((t) => card.proposal.tag_ids.includes(t.id)),
+    (chosen) => {
+      card.proposal.tag_ids = chosen.map((t) => t.id);
+      draw();
+    },
+  );
+  draw();
+  return el('div', { className: 'card-tags' }, el('h3', { textContent: 'Tags' }), chooser);
+}
+
 function cardNode(state) {
   const { card } = state;
   // The file's own half of the card is two queries away; the model's half takes
@@ -402,6 +423,7 @@ function cardNode(state) {
                         src: `/covers/${side.cover.type}/thumb/${side.cover.id}` }))
         : null,
     ),
+    tagsNode(card),
     card ? el('p', { className: 'why', textContent: `${confidenceText(card)} · ${card.reason}` }) : null,
     card && card.notes ? el('p', { className: 'notes', textContent: card.notes }) : null,
     card && state.error ? el('p', { className: 'item-error', textContent: state.error }) : null,
@@ -432,11 +454,13 @@ async function resolveAsset(entry) {
     })
     .catch(() => {});  // the resolve call is about to report the same problem
 
+  const tagsLoaded = get('/api/tags').then((tags) => { knownTags = tags; }).catch(() => {});
   try {
     const card = await post('/api/admin/ingest/resolve', {
       asset_type: entry.asset_type,
       asset_id: entry.asset_id,
     });
+    await tagsLoaded;
     if (open !== state) return;
     state.card = card;
   } catch (exc) {

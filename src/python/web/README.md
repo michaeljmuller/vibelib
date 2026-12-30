@@ -78,6 +78,10 @@ set match an existing book (`candidates.py`), otherwise one structured Claude
 call (`llm.py`). The card shows the file's own metadata beside the proposal, and
 you Accept, Request changes, or Cancel.
 
+The same call suggests the book's tags (`tagging.py`), and the card shows them in
+the tag chooser to correct before Accept. A book that already has tags keeps
+them. The reasons are in docs/design.txt.
+
 **Remove** is the other way out of list B, for a file that should never have
 been read — the wrong upload, a stray object. It deletes the raw row (children
 by cascade, plus the extracted cover and any `resolutions` row) and nothing
@@ -115,6 +119,9 @@ container's writable layer is the wrong place for one. Everything in it is
 disposable; the worker sweeps it at startup. The image needs `ffmpeg`, since
 `ffprobe` is the only reader that handles both m4b chapter conventions this
 library contains.
+
+The tag chooser is `tag-chooser.js`, shared by the library page and the page that
+adds books.
 
 Cost is one Claude call per proposal, one per correction, and at most one on
 accept.

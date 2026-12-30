@@ -11,7 +11,7 @@ from typing import Any
 
 import psycopg
 
-from . import apply, candidates
+from . import apply, candidates, tagging
 from .resolve import CLOSE_LOOK_CONFIDENCE
 
 
@@ -109,6 +109,9 @@ def proposal_rows(
         rows.append(row)
     for n in proposal.get("narrators", []):
         rows.append(_person_row("Narrator", n, names))
+    # Only for a book that has tags already. Otherwise the card has a chooser.
+    if names.get("book_tags"):
+        rows.append(_row("Tags", f"{', '.join(names['book_tags'])}  (already on the book)"))
     # Resolved in link_names, because this is the one row whose meaning depends
     # on what is already in the database: the same two names are a new link, a
     # link that already exists, or two people about to be invented.
@@ -308,6 +311,7 @@ def link_names(conn: psycopg.Connection, proposal: dict[str, Any]) -> dict[str, 
             if near:
                 names["series_near"][name] = near
     if book_ids:
+        names["book_tags"] = tagging.book_tag_names(conn, book_ids[0])
         for r in conn.execute(
             "SELECT id, title FROM books WHERE id = ANY(%s)", (book_ids,)
         ).fetchall():

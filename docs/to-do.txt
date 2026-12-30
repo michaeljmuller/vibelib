@@ -6,6 +6,7 @@ new features:
   - the extraction queue runs on a worker thread, so it survives leaving the page
   - nothing is written until you accept; cancel leaves no trace
  - tags (done; design in design.txt)
+  - suggest tags when a book is added (done)
   - tag the existing library (src/sql/fixes: starting-tags.sql, then book-tags.sql)
  - rating (and sort by rating)
  - user administration

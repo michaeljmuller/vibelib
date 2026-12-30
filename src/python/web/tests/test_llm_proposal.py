@@ -13,6 +13,7 @@ def _adjudication(book: BookDecision, acquired_on: str | None = None) -> Adjudic
         authors=[],
         narrators=[],
         pseudonym_proposals=[],
+        tags=[],
         acquired_on=acquired_on,
         metadata_insufficient=False,
         confidence=0.95,

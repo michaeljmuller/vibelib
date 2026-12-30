@@ -141,6 +141,37 @@ sub-tag is chosen, the broader tag is no longer chosen, but its other sub-tags
 stay available. A book can have "cozy fantasy" and "progression fantasy".
 
 
+Tags for a new book
+-------------------
+
+When an admin adds a book, the model suggests its tags. The page is /ingest and the
+code is web/ingest/tagging.py.
+
+- The suggestion comes from the same model call that finds the title, the
+  author and the series. There is no extra call.
+- The model receives the tag list with the parents, a set of rules, and up to
+  15 books by the same author or in the same series with their tags. The rules
+  record how the library owner uses the tags, for example that "humor" is only
+  for books that are humor first.
+- The model can choose only from the list. The app drops any other name. It
+  also drops a broader tag when a narrower one is chosen.
+- The card shows the suggested tags in the same chooser as the edit form. The
+  admin can change them. Nothing is stored until the admin clicks Accept.
+- If the book already has tags, the app does not change them. This is the usual
+  case when an audiobook is added after the ebook. The card then lists the
+  tags, and the edit form of the book is the place to change them.
+- If an exact match finds the book without a model call and the book has no
+  tags, the chooser starts empty.
+
+The rules are text in tagging.py and they contain tag names. If a tag that they
+mention gets a new name on the /tags page, the text needs the same change.
+Until then the model does not get that rule for the tag.
+
+A description column for each tag was rejected for now. It lets an admin edit
+the rules on the /tags page, but it adds a column and a form field, and several
+rules are about more than one tag.
+
+
 Rejected options
 ----------------
 
@@ -160,7 +191,8 @@ Rejected options
 Deferred
 --------
 
-- Tags that a model suggests when a book is added, or for existing books.
+- Tags that a model suggests for existing books. The first tags came from a
+  spreadsheet (src/sql/fixes/book-tags.sql).
 - Tags in the OPDS catalog.
 - Tags that belong to one user. Until then, an opinion such as "excellent
   prose" is visible to everyone.

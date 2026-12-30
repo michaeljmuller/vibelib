@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from .. import auth, covers, db
-from . import apply, backfill, candidates, llm, pipeline, resolve, staging, store, summary
+from . import apply, backfill, candidates, llm, pipeline, resolve, staging, store, summary, tagging
 from .worker import worker
 
 log = logging.getLogger("uvicorn.error")
@@ -238,6 +238,7 @@ def api_revise(body: Revision):
         if meta is None:
             raise HTTPException(404, "no such asset")
         cands = candidates.get_candidates(conn, meta)
+        tags = tagging.all_tags(conn)
         current_acquired = (
             body.acquired_on
             or store.get_acquired_on(conn, body.asset_type, body.asset_id)
@@ -248,11 +249,13 @@ def api_revise(body: Revision):
                 anthropic.Anthropic(),
                 meta,
                 cands,
-                body.proposal,
+                tagging.for_model(body.proposal, tags),
                 instruction,
                 current_acquired,
+                tag_prompt=tagging.prompt(tags),
             )
             proposal = llm.to_proposal(adj)
+            tagging.attach(conn, proposal, adj.tags, tags)
         except anthropic.APIError:
             raise HTTPException(502, "the model could not be reached; try again") from None
         except Exception as exc:  # a malformed revision leaves the old one standing

@@ -131,7 +131,7 @@ def find_series_exact(conn: psycopg.Connection, name: str) -> dict | None:
 
 def get_candidates(conn: psycopg.Connection, meta: dict[str, Any]) -> dict[str, Any]:
     """Compact candidate lists for the LLM prompt."""
-    out: dict[str, Any] = {"books": [], "people": {}, "series": []}
+    out: dict[str, Any] = {"books": [], "people": {}, "series": [], "tagged_books": []}
 
     if meta.get("title"):
         out["books"] = [
@@ -169,4 +169,42 @@ def get_candidates(conn: psycopg.Connection, meta: dict[str, Any]) -> dict[str, 
         ).fetchall()
         out["series"] = [dict(r) for r in rows]
 
+    out["tagged_books"] = _tagged_books(
+        conn,
+        [
+            p["id"]
+            for name in meta.get("authors") or []
+            for p in out["people"].get(name, [])
+            if norm_person(p["name"]) == norm_person(name)
+        ],
+        [
+            s["id"]
+            for s in out["series"]
+            if norm_title(s["name"]) == norm_title(series_signal)
+        ],
+    )
     return out
+
+
+def _tagged_books(
+    conn: psycopg.Connection, author_ids: list[int], series_ids: list[int], limit: int = 15
+) -> list[dict[str, Any]]:
+    """Books by the same authors or in the same series, with their tags: the best
+    guide to the tags of the next one. The same series first, then the newest."""
+    if not author_ids and not series_ids:
+        return []
+    return conn.execute(
+        """SELECT b.title, s.name AS series, b.series_position,
+                  array_agg(t.name ORDER BY lower(t.name)) AS tags
+           FROM books b
+           JOIN book_tags bt ON bt.book_id = b.id
+           JOIN tags t ON t.id = bt.tag_id
+           LEFT JOIN series s ON s.id = b.series_id
+           WHERE b.series_id = ANY(%(series)s)
+              OR b.id IN (SELECT book_id FROM book_authors WHERE author_id = ANY(%(authors)s))
+           GROUP BY b.id, s.name
+           ORDER BY b.series_id = ANY(%(series)s) DESC NULLS LAST,
+                    b.publication_date DESC NULLS LAST, b.id
+           LIMIT %(limit)s""",
+        {"authors": author_ids, "series": series_ids, "limit": limit},
+    ).fetchall()
