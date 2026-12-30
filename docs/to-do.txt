@@ -11,6 +11,8 @@ new features:
   - improve / automate tagging of awards to books as they're ingested
    - maybe no code at all: ask claude to look up and add the awards for new
      books when it sets their acquisition dates (ADMIN_API_TOKEN allows both)
+   - docs/awards.txt has the saved lists (locus, world fantasy, stabby) and the
+     yearly update
  - book recommender
   - holes in a series
   - new books in a series where the library has many of the others

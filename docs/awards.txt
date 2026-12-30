@@ -1,0 +1,74 @@
+award lists
+
+Saved lists of award winners and nominees, and how to keep them current. The
+lists are used to tag the books in the library. How tags work is in
+design.txt. The recommendation process, which also looks at awards, is in
+recommendations.txt.
+
+the files
+
+docs/awards/ holds one file per award. The columns are year, category,
+result (winner or nominee), title and author, separated by tabs.
+
+ - locus.tsv: 1971 to 2026, from the yearly pages at
+   https://www.sfadb.com/Locus_Awards_2026
+ - world-fantasy.tsv: 1975 to 2026, from the yearly pages at
+   https://www.sfadb.com/World_Fantasy_Awards_2026
+ - stabby.tsv: 2012 to 2021, from file770.com, marklawrence.buzz,
+   fantasy-faction.com, theportalist.com and reactormag.com
+
+The year is the year of the award for Locus and World Fantasy. For the
+Stabby it is the year the books came out, as in the name of the award.
+
+The files hold novels, novellas, collections, anthologies and non-fiction.
+They leave out short stories, novelettes, artists and magazines. The Stabby
+file also has short fiction and serialized fiction.
+
+A Locus nominee is a book in the top ten of its category. Some older years
+rank 20 books or more. The file leaves out the ones below tenth place.
+
+known gaps
+
+ - Stabby 2012 to 2014 has only the best novel, and 2015 only the best novel
+   and best debut.
+ - Stabby 2018 and 2019 have winners but almost no nominees.
+ - Stabby after 2021: a web search in December 2026 found no results. Not
+   known: if the award continued. Reddit blocks scripts, so a person has to
+   look at r/Fantasy.
+ - There is no saved list for Hugo, Nebula, Edgar or Pulitzer, which the
+   library also has tags for.
+
+when a book is added
+
+1. Search for the title in docs/awards/.
+2. If the book could have a Hugo, Nebula, Edgar or Pulitzer, look it up on
+   the web.
+3. Show the tags to an admin before setting them.
+
+once a year, in December
+
+All of the awards above are announced by then.
+
+1. Add the new year to each file from the sources above.
+2. Look for corrections and gaps that can now be filled, such as new Stabby
+   results.
+3. Look up the year's Hugo, Nebula, Edgar and Pulitzer winners and nominees.
+4. Go through the whole library again and find the books that are on the new
+   lists. A book is often added before it gets its award.
+5. Show the list of books and new tags to an admin.
+6. After approval, set the tags through the API. PUT
+   /api/admin/books/{id}/tags replaces all the tags of a book, so read the
+   current tags first and send them along with the new ones.
+7. Change the years in this document, and commit the files.
+
+matching titles
+
+ - Compare the author as well as the title. Many books share a title: City of
+   Bones is by Michael Connelly in the library, and by Martha Wells and
+   Cassandra Clare in the Locus list.
+ - Names can be in a different order (Liu Cixin, Cixin Liu).
+ - Titles can differ between countries (The Painted Man, The Warded Man).
+ - A serial can be several books in the library (Mother of Learning, The
+   Wandering Inn).
+ - A nominated novella can share its title with the novel that grew out of it
+   (The Postman, 1983 and 1986).
