@@ -212,7 +212,7 @@ def api_set_acquired_on(asset_type: str, asset_id: int, body: AcquiredOn):
 
 @router.put("/assets/{asset_type}/{asset_id}/cover")
 def api_set_cover(asset_type: str, asset_id: int, file: UploadFile = File(...)):
-    """Replace the cover of one file, or give it one.
+    """Replace the cover of one file, or give it one. The first one is kept.
 
     Per asset, because that is how covers are stored. A book shows the cover of
     its first epub, or of its audiobook when no epub has one.
@@ -233,4 +233,15 @@ def api_set_cover(asset_type: str, asset_id: int, file: UploadFile = File(...)):
     except covers.BadImage as exc:
         raise HTTPException(415, str(exc)) from None
     log.info("replaced the cover of %s:%s", asset_type, asset_id)
+    return covers.ref(asset_type, asset_id)
+
+
+@router.post("/assets/{asset_type}/{asset_id}/cover/restore")
+def api_restore_cover(asset_type: str, asset_id: int):
+    """Undo every replacement: the cover that came with the file comes back."""
+    if asset_type not in store.TABLES:
+        raise HTTPException(400, "asset_type must be epub or m4b")
+    if not covers.restore(asset_type, asset_id):
+        raise HTTPException(404, "There is no original cover to restore.")
+    log.info("restored the original cover of %s:%s", asset_type, asset_id)
     return covers.ref(asset_type, asset_id)

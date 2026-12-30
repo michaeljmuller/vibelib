@@ -1,18 +1,24 @@
-"""Nightly pg_dump of the library database to object storage.
+"""Nightly pg_dump of the library database, and a copy of its covers, to object
+storage.
 
     python3 -m backup               the nightly loop (the container default)
     python3 -m backup now           back up once
     python3 -m backup list          list the dumps in the bucket
     python3 -m backup fetch <key>   download one dump to /backups (data/backups)
+    python3 -m backup fetch-covers  download the covers that are not in data/covers
     python3 -m backup s3-test       write, read and delete one object
 
 A dump is the same pg_dump custom format that util/dump.sh writes, so a fetched
 dump restores with `util/dump.sh restore data/backups/<key>`.
+
+The bucket has one copy of each cover, under covers/. A run uploads only the new
+and changed ones, and never deletes one.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import logging
 import os
 import subprocess
@@ -22,7 +28,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .plan import dump_name, is_ours, parse_hhmm, schedule_disabled, seconds_until, select_prunable
+from .plan import (COVERS_PREFIX, PREFIX, dump_name, is_cover, is_ours, parse_hhmm,
+                   schedule_disabled, seconds_until, select_prunable)
 from .storage import ObjectStore, config_summary, diagnose, missing_settings
 
 log = logging.getLogger("backup")
@@ -30,6 +37,7 @@ log = logging.getLogger("backup")
 RUN_AT = os.environ.get("RUN_AT", "03:30")
 RETAIN = int(os.environ.get("BACKUP_RETAIN", "30"))
 FETCH_DIR = Path(os.environ.get("FETCH_DIR", "/backups"))
+COVERS_DIR = Path(os.environ.get("COVERS_DIR", "/covers"))
 
 
 def dump(out: Path) -> None:
@@ -44,7 +52,18 @@ def backup_once() -> int:
         missing = ", ".join(missing_settings(dict(os.environ)))
         log.warning("object storage is not configured (%s); no backup taken", missing)
         return 1
+    # Both, whatever happens to the other.
+    return max(backup_database(store), backup_covers(store))
 
+
+def _failed(what: str, exc: Exception) -> int:
+    log.error("%s FAILED: %s: %s", what, type(exc).__name__, exc)
+    if not isinstance(exc, subprocess.CalledProcessError):
+        log.error("%s", diagnose(exc))
+    return 1
+
+
+def backup_database(store: ObjectStore) -> int:
     now = datetime.now(timezone.utc)
     key = dump_name(now)
     try:
@@ -57,15 +76,61 @@ def backup_once() -> int:
 
         # Only after a successful upload, so a run of failures never prunes the
         # good dumps away.
-        pruned = select_prunable(store.list_keys(), RETAIN)
+        pruned = select_prunable(store.list_keys(PREFIX), RETAIN)
         store.delete(pruned)
         if pruned:
             log.info("deleted %d old dump(s), keeping %d", len(pruned), RETAIN)
     except Exception as exc:
-        log.error("backup FAILED: %s: %s", type(exc).__name__, exc)
-        if not isinstance(exc, subprocess.CalledProcessError):
-            log.error("%s", diagnose(exc))
+        return _failed("backup", exc)
+    return 0
+
+
+def backup_covers(store: ObjectStore) -> int:
+    try:
+        if not COVERS_DIR.is_dir():
+            raise FileNotFoundError(f"{COVERS_DIR} is not mounted")
+        stored = store.etags(COVERS_PREFIX)
+        covers = uploaded = 0
+        for path in sorted(COVERS_DIR.rglob("*")):
+            name = path.relative_to(COVERS_DIR).as_posix()
+            if not is_cover(name):
+                continue
+            covers += 1
+            md5 = hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest()
+            if stored.get(COVERS_PREFIX + name) != md5:
+                store.upload_small(path, COVERS_PREFIX + name)
+                uploaded += 1
+        log.info("covers: %d, of which %d new or changed and uploaded", covers, uploaded)
+    except Exception as exc:
+        return _failed("backup of the covers", exc)
+    return 0
+
+
+def fetch_covers() -> int:
+    """For a new or emptied data/covers. A cover that is there is left alone: it
+    may be newer than the one in the bucket."""
+    store = ObjectStore.from_env()
+    if store is None:
+        log.error("object storage is not configured")
         return 1
+    fetched = present = 0
+    try:
+        for key in store.list_keys(COVERS_PREFIX):
+            name = key.removeprefix(COVERS_PREFIX)
+            if not is_cover(name):
+                continue
+            out = COVERS_DIR / name
+            if out.exists():
+                present += 1
+                continue
+            out.parent.mkdir(parents=True, exist_ok=True)
+            part = out.with_name(out.name + ".part")
+            store.download(key, part)
+            part.replace(out)
+            fetched += 1
+    except Exception as exc:
+        return _failed("fetching the covers", exc)
+    log.info("covers: %d downloaded to data/covers, %d were there already", fetched, present)
     return 0
 
 
@@ -74,7 +139,7 @@ def list_dumps() -> int:
     if store is None:
         log.error("object storage is not configured")
         return 1
-    for key in sorted(k for k in store.list_keys() if is_ours(k)):
+    for key in sorted(k for k in store.list_keys(PREFIX) if is_ours(k)):
         print(key)
     return 0
 
@@ -162,6 +227,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("list", help="list the dumps in the bucket")
     fetch_cmd = sub.add_parser("fetch", help="download one dump to data/backups")
     fetch_cmd.add_argument("key")
+    sub.add_parser("fetch-covers", help="download the covers that are not in data/covers")
     sub.add_parser("s3-test", help="check the object storage settings")
     args = parser.parse_args(argv)
 
@@ -171,6 +237,8 @@ def main(argv: list[str] | None = None) -> int:
         return list_dumps()
     if args.command == "fetch":
         return fetch(args.key)
+    if args.command == "fetch-covers":
+        return fetch_covers()
     if args.command == "s3-test":
         return s3_test()
     return watch()

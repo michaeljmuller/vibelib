@@ -1,16 +1,16 @@
 Backup and recovery
 ===================
 
-This document describes the nightly backup of the library database, how to set
-it up on the server, and how to restore a dump. The release steps are in
+This document describes the nightly backup of the library database and the covers,
+how to set it up on the server, and how to restore them. The release steps are in
 release-process.txt.
 
 What is worth keeping is the curation: the resolved authors, the pseudonym
 links, the series order and the acquisition dates. The book files are in the
 book bucket and can be added again. The curation exists only in the database.
 
-The covers in data/covers are not in the backup. Most of them come out of the
-book files. A cover that an admin uploaded exists only in that directory.
+The covers in data/covers are backed up too. Most of them come out of the book
+files, but a cover that an admin uploaded exists only in that directory.
 
 
 How it works
@@ -24,6 +24,15 @@ keys that match that name, so other objects in the bucket are safe.
 
 A failed backup deletes nothing, so a string of failures never removes the
 good dumps.
+
+After the dump, the service copies the covers to covers/ in the same bucket. It
+uploads only the covers that are new or changed since the last run, so the first
+run is the slow one. The bucket has one copy of each cover, not 30, and the
+service never deletes one. When an admin replaces a cover, the app keeps the
+first one in data/covers/{epub,m4b}/original, and that is in the backup as well.
+Thumbnails are not, because the app makes a missing one when a page asks for it.
+
+If one of the two parts fails, the other still runs.
 
 The dump is in the pg_dump custom format, the same format that util/dump.sh
 writes. util/dump.sh still works for a copy on the host, for example before a
@@ -58,7 +67,8 @@ takes no backup.
 
 On a development machine, set RUN_AT=never. Otherwise a development copy of
 the database goes into the production bucket every night, and retention then
-deletes production dumps to make room for it.
+deletes production dumps to make room for it. Development covers also replace
+production covers that have the same number.
 
 
 Setting it up on the server
@@ -95,7 +105,8 @@ Checking the backups
     docker compose run --rm backup python3 -m backup list
     docker compose logs backup | grep -E 'uploaded|FAILED'
 
-A failure is written to the log as "backup FAILED", with one line of advice.
+A failure is written to the log as "backup FAILED" or "backup of the covers
+FAILED", with one line of advice.
 Nothing else reports it. Check the list from time to time: the newest dump
 must be from last night.
 
@@ -121,10 +132,27 @@ To check a dump without restoring it, list what it contains:
     docker compose run --rm --no-deps backup \
         pg_restore --list /backups/vibelib-<stamp>.dump
 
+Restoring the covers
+--------------------
+
+    cd ~/sites/vibelib/src/docker
+    docker compose run --rm backup python3 -m backup fetch-covers
+
+This downloads every cover that is not in data/covers. It does not change a cover
+that is there. To get the backed-up copy of one cover, move the file in
+data/covers aside first.
+
+The pages show the covers at once. The first view of a page is slower, because
+the app makes the thumbnails then. To make them all at once, run util/thumbs.sh.
+
+
+After a total loss
+------------------
+
 After a total loss of the host, the restore needs only the repository and the
 Hetzner credentials. Rebuild the host, clone the repository, create
-src/docker/.env, start the db service, and then follow the steps above.
-Migrations run when the web service starts.
+src/docker/.env, start the db service, and then follow the steps above for the
+dump and the covers. Migrations run when the web service starts.
 
 
 Verified
@@ -135,3 +163,9 @@ three backups with BACKUP_RETAIN=2 (the oldest was deleted), list, fetch, and
 pg_restore --list on the fetched dump. Also a wrong access key, which gave the
 credentials advice. Not verified yet: a run against the Hetzner bucket, and a
 full restore from a fetched dump.
+
+December 2026, in the same way: the first copy of the covers, a run with nothing
+new, a changed cover, a cover missing on the host (it stays in the bucket),
+fetch-covers beside an existing cover, a wrong bucket name, and a stopped
+database (the covers were still copied). Not verified yet: the covers against the
+Hetzner bucket.

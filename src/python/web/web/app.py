@@ -142,20 +142,17 @@ def api_tags():
 @app.get("/covers/{asset_type}/thumb/{asset_id}")
 def cover_thumb(asset_type: AssetType, asset_id: int):
     """Every cover the UI draws, at the size it draws it. Serves the original
-    when an asset has no thumbnail -- thumbnailing is allowed to fail without
-    failing the ingest (see covers.save), so this is what keeps such a book
-    showing its real cover rather than the placeholder tile."""
-    thumb = covers.find_thumb(asset_type, asset_id)
+    when a cover cannot be thumbnailed, so that such a book shows its real cover
+    rather than the placeholder tile."""
+    thumb = covers.find_or_make_thumb(asset_type, asset_id)
     path = thumb or covers.find_cover(asset_type, asset_id)
     if path is None:
         raise HTTPException(404, "no cover")
     # A thumbnail keeps the long life, because a replaced one gets a new URL (see
     # covers.ref).
-    # The fallback does not: it is a stand-in for a file that may exist an hour
-    # from now, and it is the full-size cover. Handing it out for a week would
-    # pin megabytes of oversized images in the browser cache of anyone who
-    # happened to visit before util/thumbs.sh ran, long after the thumbnails
-    # were there to serve.
+    # The fallback does not: it is the full-size cover, standing in for a
+    # thumbnail that may exist an hour from now, for example once the disk is no
+    # longer full.
     max_age = 604800 if thumb else 3600
     return FileResponse(
         path,

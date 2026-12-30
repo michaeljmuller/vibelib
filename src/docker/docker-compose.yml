@@ -105,8 +105,8 @@ services:
       db:
         condition: service_healthy
 
-  # Nightly pg_dump of the library to the Hetzner backup bucket, so a copy of
-  # the curation lives off this host. See docs/backup.txt.
+  # Nightly pg_dump of the library, and a copy of the covers, to the Hetzner
+  # backup bucket, so a copy of the curation lives off this host. See docs/backup.txt.
   backup:
     build:
       context: ../python/backup
@@ -132,6 +132,8 @@ services:
     volumes:
       # Where `backup fetch` puts a dump, beside the ones util/dump.sh writes.
       - ../../data/backups:/backups
+      # Read every night; written only by `backup fetch-covers`.
+      - ../../data/covers:/covers
     depends_on:
       db:
         condition: service_healthy

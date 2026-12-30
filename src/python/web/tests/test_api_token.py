@@ -33,6 +33,7 @@ def _app() -> FastAPI:
     def set_date(asset_type: str, asset_id: int, admin: dict = Depends(auth.require_admin)):
         return {"ok": True}
 
+    @app.post("/api/admin/assets/{asset_type}/{asset_id}/cover/restore")
     @app.put("/api/admin/assets/{asset_type}/{asset_id}/cover")
     def set_cover(asset_type: str, asset_id: int, admin: dict = Depends(auth.require_admin)):
         return {"ok": True}
@@ -101,6 +102,7 @@ def test_scope_allows_the_date_operations(client):
         ("PUT", "/api/admin/books/1311/tags"),
         ("PUT", "/api/admin/assets/epub/42/cover"),
         ("PUT", "/api/admin/assets/m4b/42/cover"),
+        ("POST", "/api/admin/assets/m4b/42/cover/restore"),
     ],
 )
 def test_scope_allows_the_tag_and_cover_operations(client, method, path):

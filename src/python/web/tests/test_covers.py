@@ -144,3 +144,54 @@ def test_a_bad_upload_leaves_the_old_cover_alone(covers_dir, data):
 
 def test_no_cover_has_no_ref():
     assert covers.ref("epub", 99) is None
+
+
+def test_the_first_cover_is_kept_and_comes_back(covers_dir):
+    first = jpeg()
+    covers.save("epub", 7, first)
+    before = covers.ref("epub", 7)
+    assert before["has_original"] is False
+    covers.replace("epub", 7, image("JPEG"))
+    covers.replace("epub", 7, image("PNG"))  # the first stays the original
+    assert covers.ref("epub", 7)["has_original"] is True
+    assert covers.find_original("epub", 7).read_bytes() == first
+
+    assert covers.restore("epub", 7) is True
+    assert covers.find_cover("epub", 7).read_bytes() == first
+    assert covers.ref("epub", 7) == before
+    with Image.open(covers.find_thumb("epub", 7)) as img:
+        assert img.getpixel((5, 5))[2] > 100  # navy again, not red
+    assert covers.restore("epub", 7) is False
+
+
+def test_an_old_png_cover_survives_the_round_trip(covers_dir):
+    (covers_dir / "epub").mkdir()
+    png = image("PNG")
+    (covers_dir / "epub" / "8.png").write_bytes(png)
+    covers.replace("epub", 8, jpeg())
+    assert covers.find_original("epub", 8).name == "8.png"
+    covers.restore("epub", 8)
+    assert covers.find_cover("epub", 8).read_bytes() == png
+
+
+def test_a_first_cover_has_no_original(covers_dir):
+    covers.replace("epub", 5, jpeg())
+    assert covers.ref("epub", 5)["has_original"] is False
+    assert covers.restore("epub", 5) is False
+
+
+def test_discard_takes_the_original_with_it(covers_dir):
+    covers.save("epub", 4, jpeg())
+    covers.replace("epub", 4, image("JPEG"))
+    covers.discard("epub", 4)
+    assert [p for p in covers_dir.rglob("*") if p.is_file()] == []
+
+
+def test_a_missing_thumbnail_is_made_when_asked_for(covers_dir):
+    covers.save("epub", 7, jpeg())
+    covers.find_thumb("epub", 7).unlink()
+    with Image.open(covers.find_or_make_thumb("epub", 7)) as img:
+        assert img.size == (250, 400)
+    assert covers.find_or_make_thumb("epub", 99) is None
+    covers.save("epub", 9, b"this is not an image")
+    assert covers.find_or_make_thumb("epub", 9) is None  # the caller serves the cover

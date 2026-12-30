@@ -69,7 +69,5 @@ to clean up:
  - missing audiobooks (archmage's ire, for example)
  - mark series that are complete
  - missing covers
- - covers are not in the nightly backup, so an uploaded cover exists only on the
-   server (data/covers)
  - get rid of the legacy db service from the docker-compose
  - add link to view full-size cover image (in book details, probably)

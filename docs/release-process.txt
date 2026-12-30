@@ -59,7 +59,7 @@ request. It reaches only these operations:
 - search books, and read one book;
 - set the acquisition date of one epub or m4b;
 - set the publication date of one book;
-- replace the cover of one epub or m4b;
+- replace the cover of one epub or m4b, or restore the original;
 - read the tag list, and add, change or delete a tag;
 - set the tags of one book.
 

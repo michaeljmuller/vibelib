@@ -2,10 +2,21 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta, timezone
 
 PREFIX = "vibelib-"
 SUFFIX = ".dump"
+
+
+# As web/covers.py lays them out, without thumb/: the app makes those again.
+COVER = re.compile(r"(epub|m4b)/(original/)?\d+\.(jpg|jpeg|png)")
+COVERS_PREFIX = "covers/"
+
+
+def is_cover(path: str) -> bool:
+    """Whether a path relative to the covers directory is a cover to back up."""
+    return COVER.fullmatch(path) is not None
 
 
 def dump_name(now: datetime) -> str:

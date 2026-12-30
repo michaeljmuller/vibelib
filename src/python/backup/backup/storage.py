@@ -105,17 +105,25 @@ class ObjectStore:
     def upload(self, path: Path, key: str) -> None:
         self.client.upload_file(str(path), self.bucket, key)
 
+    def upload_small(self, path: Path, key: str) -> None:
+        """In one request, never in parts: only then is the ETag the MD5 of the
+        file, which is how the next run knows that it has not changed."""
+        self.client.put_object(Bucket=self.bucket, Key=key, Body=path.read_bytes())
+
     def download(self, key: str, path: Path) -> None:
         self.client.download_file(self.bucket, key, str(path))
 
-    def list_keys(self) -> list[str]:
-        keys: list[str] = []
-        kwargs = {"Bucket": self.bucket}
+    def list_keys(self, prefix: str = "") -> list[str]:
+        return list(self.etags(prefix))
+
+    def etags(self, prefix: str = "") -> dict[str, str]:
+        found: dict[str, str] = {}
+        kwargs = {"Bucket": self.bucket, "Prefix": prefix}
         while True:
             page = self.client.list_objects_v2(**kwargs)
-            keys.extend(obj["Key"] for obj in page.get("Contents", []))
+            found.update((obj["Key"], obj["ETag"].strip('"')) for obj in page.get("Contents", []))
             if not page.get("IsTruncated"):
-                return keys
+                return found
             kwargs["ContinuationToken"] = page["NextContinuationToken"]
 
     def delete(self, keys: list[str]) -> None:

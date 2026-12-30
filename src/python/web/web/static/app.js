@@ -359,6 +359,7 @@ function coverField(book) {
   const input = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
   const preview = el('img', { className: 'f-cover', alt: 'The new cover', hidden: true });
   const name = el('span', { className: 'f-hint' });
+  let restoring = false;
   const choose = el('button', {
     className: 'ghost', type: 'button', textContent: book.cover ? 'Replace cover' : 'Add cover',
   });
@@ -369,11 +370,32 @@ function coverField(book) {
     preview.hidden = !file;
     if (file) preview.src = URL.createObjectURL(file);
     name.textContent = file ? `${file.name}, not saved yet` : '';
+    restoring = false;
   };
+  // The cover on show, which is the audiobook's when the ebook has none.
+  const restore = book.cover?.has_original ? el('button', {
+    className: 'ghost', type: 'button', textContent: 'Restore original',
+    title: 'Go back to the cover that came with the book',
+  }) : null;
+  if (restore) {
+    restore.onclick = () => {
+      input.value = '';
+      input.onchange();
+      restoring = true;
+      name.textContent = 'Original cover, not saved yet';
+    };
+  }
+  const path = (t, i) => `/api/admin/assets/${t}/${i}/cover`;
   return {
-    node: el('div', { className: 'f-cover-row' }, preview, choose, name, input),
-    file: () => input.files[0],
-    url: `/api/admin/assets/${type}/${id}/cover`,
+    node: el('div', { className: 'f-cover-row' }, preview, choose, restore, name, input),
+    // The request that saves what was chosen, or null when nothing was.
+    save: () => {
+      if (restoring) return api(`${path(book.cover.type, book.cover.id)}/restore`, { method: 'POST' });
+      if (!input.files[0]) return null;
+      const body = new FormData();
+      body.append('file', input.files[0]);
+      return api(path(type, id), { method: 'PUT', body });
+    },
   };
 }
 
@@ -481,17 +503,13 @@ function editPanel(book, done) {
         loadTags();
       }
 
-      if (cover?.file()) {
-        const body = new FormData();
-        body.append('file', cover.file());
-        const saved = await api(cover.url, { method: 'PUT', body });
-        if (!saved.ok) {
-          const err = await saved.json().catch(() => ({}));
-          say(`The cover did not save: ${err.detail || saved.status}`, true);
-          save.disabled = false;
-          cancel.disabled = false;
-          return;
-        }
+      const coverSaved = await cover?.save();
+      if (coverSaved && !coverSaved.ok) {
+        const err = await coverSaved.json().catch(() => ({}));
+        say(`The cover did not save: ${err.detail || coverSaved.status}`, true);
+        save.disabled = false;
+        cancel.disabled = false;
+        return;
       }
 
       await open(book.id);  // re-read: series, credits and the strip all move

@@ -93,10 +93,10 @@ def check_dev_user() -> None:
 #
 # It is not an admin login. It reaches only the operations in TOKEN_SCOPE: find a
 # book, read its files, dates and tags, set a file's acquisition date, set a book's
-# publication date, set a book's tags, edit the tag list, and replace a cover.
-# Everything else is a 403 for a token request, including any route added later, so
+# publication date, set a book's tags, edit the tag list, and replace or restore a
+# cover. Everything else is a 403 for a token request, including any route added later, so
 # a leaked token can at worst spoil dates and tags, which a backup restores, and
-# covers, which it does not: the original is still inside the book file.
+# covers, whose originals are kept.
 # It cannot add people to the allowlist,
 # relink or delete books, start an ingest, or download a book.
 #
@@ -113,6 +113,7 @@ TOKEN_SCOPE = (
     ("GET", re.compile(r"/api/books/\d+")),
     ("PUT", re.compile(r"/api/admin/assets/(epub|m4b)/\d+/acquired-on")),
     ("PUT", re.compile(r"/api/admin/assets/(epub|m4b)/\d+/cover")),
+    ("POST", re.compile(r"/api/admin/assets/(epub|m4b)/\d+/cover/restore")),
     ("PUT", re.compile(r"/api/admin/books/\d+/publication-date")),
     ("GET", re.compile(r"/api/tags")),
     ("PUT", re.compile(r"/api/admin/books/\d+/tags")),

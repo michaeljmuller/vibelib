@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone
 
-from backup.plan import dump_name, parse_hhmm, schedule_disabled, seconds_until, select_prunable
+from backup.plan import dump_name, is_cover, is_ours, parse_hhmm, schedule_disabled, seconds_until, select_prunable
 from backup.storage import endpoint_url, missing_settings
 
 
@@ -23,6 +23,20 @@ class Naming(unittest.TestCase):
     def test_name_is_utc_and_sortable(self):
         when = datetime(2026, 11, 16, 3, 30, 5, tzinfo=timezone.utc)
         self.assertEqual(dump_name(when), "vibelib-20261116T033005Z.dump")
+
+
+class Covers(unittest.TestCase):
+    def test_covers_and_originals(self):
+        for path in ("epub/12.jpg", "m4b/3.png", "epub/original/12.jpeg"):
+            self.assertTrue(is_cover(path), path)
+
+    def test_nothing_else(self):
+        for path in ("epub/thumb/12.jpg", "epub/12.jpg.x1.new", "epub/12.jpg.part", "pdf/1.jpg",
+                     "epub/../../etc/1.jpg", ".DS_Store", "epub", "epub/x.jpg"):
+            self.assertFalse(is_cover(path), path)
+
+    def test_retention_never_sees_them(self):
+        self.assertFalse(is_ours("covers/epub/12.jpg"))
 
 
 class Retention(unittest.TestCase):

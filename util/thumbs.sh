@@ -1,8 +1,8 @@
 #!/bin/bash
 # Write the thumbnails that are missing for covers already on disk. New covers
-# get one at ingest, so this is the repair tool, not part of the normal path:
-# run it when an ingest failed to thumbnail (that cover serves full-size until
-# you do), and with --force after changing covers.THUMB_EDGE.
+# get one at ingest, and the app makes a missing one the first time it is asked
+# for, so this is optional: run it to make them all at once, for example after
+# restoring the covers, and with --force after changing covers.THUMB_EDGE.
 #
 #   util/thumbs.sh          fill in what is missing (safe to re-run)
 #   util/thumbs.sh --force  rebuild every thumbnail
