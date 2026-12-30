@@ -52,7 +52,8 @@ Examples:
     fantasy           fiction
     grimdark          brutal, fantasy
     romantasy         fantasy, romance
-    litRPG            fiction
+    progression       fiction
+    litRPG            progression
     award winner      award nominee
     hugo nominee      award nominee
     hugo winner       hugo nominee, award winner
@@ -64,8 +65,10 @@ A book with the tag "hugo winner" is found under "hugo winner", "hugo nominee",
 pattern.
 
 A tag gets a parent only when the link is always true. Grimdark is always
-fantasy. LitRPG is sometimes science fiction, so its only parent is "fiction". A
+fantasy. LitRPG is sometimes science fiction, so "fantasy" is not its parent. A
 LitRPG book also gets "fantasy" or "science fiction" when one of them applies.
+"progression" is the parent of "litRPG" and of "progression fantasy", so one
+click selects or excludes them both.
 
 
 Tables
