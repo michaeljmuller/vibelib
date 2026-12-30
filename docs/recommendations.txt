@@ -36,7 +36,7 @@ release-process.txt document describes it, under "API token". The agent tells
 the reader before it reads the token, and passes the token to curl without
 printing it.
 
-ADMIN_API_TOKEN can also change dates. The agent sends only GET requests. A
+ADMIN_API_TOKEN can also change dates and tags. The agent sends only GET requests. A
 read-only token is on the to-do list. When it exists, this process uses it.
 
 

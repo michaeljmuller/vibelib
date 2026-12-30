@@ -1,4 +1,4 @@
-"""The API token: it reaches the acquisition-date operations and nothing else."""
+"""The API token: it reaches the date and tag operations and nothing else."""
 
 import os
 
@@ -37,6 +37,23 @@ def _app() -> FastAPI:
     def set_pub_date(book_id: int, admin: dict = Depends(auth.require_admin)):
         return {"ok": True}
 
+    @app.get("/api/tags")
+    def tags():
+        return []
+
+    @app.post("/api/admin/tags")
+    def add_tag(admin: dict = Depends(auth.require_admin)):
+        return {"ok": True}
+
+    @app.put("/api/admin/tags/{tag_id}")
+    @app.delete("/api/admin/tags/{tag_id}")
+    def change_tag(tag_id: int, admin: dict = Depends(auth.require_admin)):
+        return {"ok": True}
+
+    @app.put("/api/admin/books/{book_id}/tags")
+    def set_tags(book_id: int, admin: dict = Depends(auth.require_admin)):
+        return {"ok": True}
+
     @app.get("/api/users")
     def users(admin: dict = Depends(auth.require_admin)):
         return []
@@ -61,7 +78,7 @@ def bearer(token=TOKEN):
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_scope_allows_the_four_operations(client):
+def test_scope_allows_the_date_operations(client):
     assert client.get("/api/books?q=archmage", headers=bearer()).json() == {"user": "api-token"}
     assert client.get("/api/books/1311", headers=bearer()).status_code == 200
     r = client.put("/api/admin/assets/m4b/42/acquired-on", headers=bearer(), json={})
@@ -73,6 +90,24 @@ def test_scope_allows_the_four_operations(client):
 @pytest.mark.parametrize(
     "method, path",
     [
+        ("GET", "/api/tags"),
+        ("POST", "/api/admin/tags"),
+        ("PUT", "/api/admin/tags/7"),
+        ("DELETE", "/api/admin/tags/7"),
+        ("PUT", "/api/admin/books/1311/tags"),
+    ],
+)
+def test_scope_allows_the_tag_operations(client, method, path):
+    assert client.request(method, path, headers=bearer()).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "method, path",
+    [
+        ("DELETE", "/api/admin/books/1"),
+        ("DELETE", "/api/admin/books/1/tags"),
+        ("POST", "/api/admin/tags/7"),
+        ("GET", "/tags"),
         ("GET", "/api/users"),
         ("POST", "/api/users"),
         ("GET", "/download/epub/1"),

@@ -52,12 +52,18 @@ keeps the process one command.
 API token
 ---------
 
-ADMIN_API_TOKEN in src/docker/.env lets a script correct dates without a Google
-sign-in. It is optional; when it is unset, the app refuses every token request.
-It reaches only four operations: search books, read one book, set the
-acquisition date of one epub or m4b, and set the publication date of one book.
-The list is TOKEN_SCOPE in
-src/python/web/web/auth.py. Every other request with the token gets a 403.
+ADMIN_API_TOKEN in src/docker/.env lets a script correct dates and tags without a
+Google sign-in. It is optional; when it is unset, the app refuses every token
+request. It reaches only these operations:
+
+- search books, and read one book;
+- set the acquisition date of one epub or m4b;
+- set the publication date of one book;
+- read the tag list, and add, change or delete a tag;
+- set the tags of one book.
+
+The list is TOKEN_SCOPE in src/python/web/web/auth.py. Every other request with
+the token gets a 403.
 
 To create or replace the token, generate a value, put it in .env, and recreate
 the web container:
