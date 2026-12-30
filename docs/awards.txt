@@ -27,6 +27,10 @@ file also has short fiction and serialized fiction.
 A Locus nominee is a book in the top ten of its category. Some older years
 rank 20 books or more. The file leaves out the ones below tenth place.
 
+The library tags only the winners of the Locus. A top-ten place is too common to
+be useful. World Fantasy and Stabby have a winner tag and a nominee tag. A book
+with the winner tag does not also need the nominee tag.
+
 known gaps
 
  - Stabby 2012 to 2014 has only the best novel, and 2015 only the best novel
