@@ -160,30 +160,38 @@ function query() {
   };
   for (const [k, v] of Object.entries(filters)) if (v) p.set(k, v);
   for (const tag of activeTags) p.append('tag_id', tag.id);
+  for (const tag of excludedTags) p.append('exclude_tag_id', tag.id);
   return p;
 }
 
-// The tags being filtered on. The chooser is behind the Tags button; while it is
+// The tags being filtered on: books must have all the active ones and none of the
+// excluded ones. The chooser is behind the Tags button; while it is
 // closed, what is selected shows as chips.
 let activeTags = [];
+let excludedTags = [];
 let tagListOpen = false;
 
 function drawTagFilter() {
   els.tagsToggle.setAttribute('aria-expanded', tagListOpen);
   els.tagFilter.className = tagListOpen ? 'tag-chooser' : 'tag-line';
   if (tagListOpen) {
-    drawTagChooser(els.tagFilter, activeTags, filterByTags, { counts: true });
+    drawTagChooser(els.tagFilter, activeTags, filterByTags, { counts: true, excluded: excludedTags });
     return;
   }
-  els.tagFilter.replaceChildren(...activeTags.map((tag) => {
-    const remove = el('button', { type: 'button', textContent: '×', title: `Remove ${tag.name}` });
-    remove.onclick = () => filterByTags(activeTags.filter((t) => t !== tag));
-    return el('span', { className: 'chip' }, tag.name, remove);
-  }));
+  const without = (tags, tag) => tags.filter((t) => t !== tag);
+  const chip = (label, name, onclick) => el('span', { className: 'chip' }, label,
+    el('button', { type: 'button', textContent: '×', title: `Remove ${name}`, onclick }));
+  els.tagFilter.replaceChildren(
+    ...activeTags.map((tag) => chip(tag.name, tag.name,
+      () => filterByTags(without(activeTags, tag), excludedTags))),
+    ...excludedTags.map((tag) => chip(`exclude ${tag.name}`, `exclude ${tag.name}`,
+      () => filterByTags(activeTags, without(excludedTags, tag)))),
+  );
 }
 
-function filterByTags(tags) {
+function filterByTags(tags, excluded = []) {
   activeTags = tags;
+  excludedTags = excluded;
   drawTagFilter();
   reload();
 }

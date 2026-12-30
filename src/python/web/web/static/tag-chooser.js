@@ -9,7 +9,12 @@ const byName = (tags) =>
 // the library each have their own el() and knownTags, which this uses.
 //
 // change() gets the new list of selected tags; the caller keeps it and redraws.
-function drawTagChooser(node, chosen, change, { counts = false } = {}) {
+//
+// The filter also passes the list of excluded tags. Every available tag then has an
+// "exclude" button at the right edge, and its arrow opens the sub-tags without
+// selecting it, so that a sub-tag can be excluded on its own. change() gets the new
+// list of excluded tags second.
+function drawTagChooser(node, chosen, change, { counts = false, excluded = null } = {}) {
   const on = (id) => chosen.some((t) => t.id === id);
   const label = (tag) => (counts ? `${tag.name} (${tag.book_count})` : tag.name);
 
@@ -20,19 +25,35 @@ function drawTagChooser(node, chosen, change, { counts = false } = {}) {
     return found;
   };
 
+  // Excluding a tag excludes everything under it. No book can match both a tag and
+  // the exclusion of that tag or a broader one, so the latest click removes the other.
   const add = (tag) => {
     const broader = broaderThan(tag.id);
-    change([...chosen.filter((t) => !broader.has(t.id)), tag]);
+    change([...chosen.filter((t) => !broader.has(t.id)), tag],
+      excluded?.filter((t) => !broader.has(t.id)));
   };
-  const remove = (tag) => change(chosen.filter((t) => t.id !== tag.id));
+  const exclude = (tag) => {
+    const outside = (t) => !broaderThan(t.id).has(tag.id);
+    change(chosen.filter(outside), [...excluded.filter(outside), tag]);
+  };
+  const remove = (tag) => change(chosen.filter((t) => t.id !== tag.id), excluded);
+  const include = (tag) => change(chosen, excluded.filter((t) => t.id !== tag.id));
 
-  // A tag is open while it, or anything under it, is selected.
+  // A tag is open while it, or anything under it, is selected, or by its arrow.
+  // The arrows are kept on the node because every change redraws it.
   const opened = new Set(chosen.flatMap((t) => [t.id, ...broaderThan(t.id)]));
+  const byArrow = (node.openedTags ??= new Set());
+  const isOpen = (id) => opened.has(id) || (excluded && byArrow.has(id));
+  const toggle = (tag) => {
+    if (!byArrow.delete(tag.id)) byArrow.add(tag.id);
+    drawTagChooser(node, chosen, change, { counts, excluded });
+  };
 
   // knownTags is alphabetical, so every level of the tree is too.
   const branch = (tag, path) => {
+    if (excluded?.some((t) => t.id === tag.id)) return [];
     const subTags = path.includes(tag.id) ? [] : knownTags.filter((t) => t.parent_ids.includes(tag.id));
-    const below = opened.has(tag.id) ? subTags.flatMap((t) => branch(t, [...path, tag.id])) : [];
+    const below = isOpen(tag.id) ? subTags.flatMap((t) => branch(t, [...path, tag.id])) : [];
     // A selected tag has moved to the other side. Its name stays only to head the
     // sub-tags that are still available.
     if (on(tag.id) && !below.length) return [];
@@ -41,15 +62,31 @@ function drawTagChooser(node, chosen, change, { counts = false } = {}) {
       : el('button', {
         className: 'tag-row', type: 'button', textContent: label(tag), onclick: () => add(tag),
       });
-    if (subTags.length && !opened.has(tag.id)) row.classList.add('has-more');
     row.style.setProperty('--depth', path.length);
-    return [row, ...below];
+    if (!excluded) {
+      if (subTags.length && !isOpen(tag.id)) row.classList.add('has-more');
+      return [row, ...below];
+    }
+    const arrow = subTags.length && !opened.has(tag.id) && el('button', {
+      className: 'tag-arrow', type: 'button', textContent: isOpen(tag.id) ? '⌄' : '›',
+      title: `${isOpen(tag.id) ? 'Hide' : 'Show'} the tags under ${tag.name}`,
+      onclick: () => toggle(tag),
+    });
+    const not = !on(tag.id) && el('button', {
+      className: 'tag-exclude', type: 'button', textContent: 'exclude',
+      title: `Hide books tagged ${tag.name}`, onclick: () => exclude(tag),
+    });
+    return [el('div', { className: 'tag-item' }, row, arrow || null, not || null), ...below];
   };
 
-  const selected = byName(chosen).map((tag) => el('button', {
-      className: 'tag-row selected', type: 'button', textContent: tag.name,
-      title: `Remove ${tag.name}`, onclick: () => remove(tag),
-    }));
+  const picked = (name, onclick) => el('button', {
+    className: 'tag-row selected', type: 'button', textContent: name,
+    title: `Remove ${name}`, onclick,
+  });
+  const selected = [
+    ...byName(chosen).map((tag) => picked(tag.name, () => remove(tag))),
+    ...byName(excluded ?? []).map((tag) => picked(`exclude ${tag.name}`, () => include(tag))),
+  ];
 
   const pane = (title, name, rows, none) => el('div', { className: 'tag-pane' },
     el('div', { className: 'f-label', textContent: title }),

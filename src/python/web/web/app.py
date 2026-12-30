@@ -86,6 +86,7 @@ def api_books(
     language: str | None = None,
     format: AssetType | None = None,
     tag_id: list[int] = Query([]),  # repeatable; a book must match every one
+    exclude_tag_id: list[int] = Query([]),  # repeatable; a book must have none
     sort: Literal["title", "date", "series", "acquired"] | None = None,
     limit: int = Query(60, ge=1, le=200),
     offset: int = Query(0, ge=0),
@@ -97,6 +98,7 @@ def api_books(
         language=language,
         fmt=format,
         tag_ids=tag_id,
+        exclude_tag_ids=exclude_tag_id,
         sort=sort,
         limit=limit,
         offset=offset,

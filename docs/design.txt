@@ -115,6 +115,12 @@ A filter with several tags finds the books that match all of them. For example,
 "fantasy" and "award winner" together find only fantasy books that won an
 award.
 
+A filter can also exclude tags. A book with an excluded tag, or with any tag
+below it, does not appear. For example, "fantasy" with "litRPG" excluded finds
+the fantasy books that are not litRPG. A book with no tags is not excluded. In
+GET /api/books the parameters are tag_id and exclude_tag_id, and both can
+repeat.
+
 This query was tested in PostgreSQL 16 with generated data. It took less than
 1 ms for 1,400 books and about 16 ms for 140,000 books. In the app, a filter
 with three tags took about 2 ms on a copy of the library with 1,338 books.
@@ -139,6 +145,10 @@ alphabetical tree, and the selected tags on the right. The tree starts with the
 top-level tags. When a tag is chosen, its sub-tags appear under it. When a
 sub-tag is chosen, the broader tag is no longer chosen, but its other sub-tags
 stay available. A book can have "cozy fantasy" and "progression fantasy".
+
+In the filter, each available tag also has an "exclude" button at the right. The
+arrow next to a tag shows its sub-tags without selecting the tag, so that one
+sub-tag can be excluded on its own.
 
 
 Tags for a new book

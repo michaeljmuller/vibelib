@@ -845,6 +845,25 @@ button.tag-row:hover, button.tag-row:focus-visible { outline: none; background: 
 .tag-row.has-more::after { content: " ›"; color: var(--muted); }
 .tag-row.selected::after { content: "×"; float: right; color: var(--muted); }
 .tag-row.selected:hover::after { color: #e06c75; }
+/* In the filter a row has two buttons more: an arrow, and "exclude" at the far right. */
+.tag-item { display: flex; align-items: center; border-radius: 5px; }
+.tag-item:hover { background: var(--surface-2); }
+.tag-item > .tag-row { flex: 0 1 auto; width: auto; min-width: 0; }
+.tag-arrow, .tag-exclude {
+  flex: none;
+  padding: 4px 8px;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.tag-arrow { font-size: 13px; }
+.tag-exclude { margin-left: auto; }
+.tag-arrow:hover, .tag-arrow:focus-visible { outline: none; color: var(--text); }
+.tag-exclude:hover, .tag-exclude:focus-visible { outline: none; color: #e06c75; }
 
 #tags-toggle {
   flex: none;

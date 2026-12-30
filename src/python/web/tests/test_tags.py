@@ -36,3 +36,10 @@ def test_a_book_must_match_every_tag():
     assert where.count("WITH RECURSIVE") == 2
     assert " AND " in where
     assert params == [7, 9]
+
+
+def test_a_book_must_have_no_excluded_tag():
+    where, params = db._filters(None, None, None, None, None, [7], [9, 11])
+    assert where.count("b.id IN (") == 1
+    assert where.count("b.id NOT IN (") == 2
+    assert params == [7, 9, 11]

@@ -71,6 +71,7 @@ def _filters(
     language: str | None,
     fmt: str | None,
     tag_ids: list[int] | None = None,
+    exclude_tag_ids: list[int] | None = None,
 ) -> tuple[str, list[Any]]:
     clauses: list[str] = []
     params: list[Any] = []
@@ -103,11 +104,14 @@ def _filters(
         clauses.append("e.epub_id IS NOT NULL")
     elif fmt == "m4b":
         clauses.append("m.m4b_id IS NOT NULL")
-    # One clause per tag, so a book must match them all. Each looks up the tag and
-    # everything below it first, which is a handful of rows, and only then books.
-    for tag_id in tag_ids or ():
+    # One clause per tag, so a book must match them all, and must have none of the
+    # excluded ones. Each looks up the tag and everything below it first, which is a
+    # handful of rows, and only then books.
+    wanted = [("IN", t) for t in tag_ids or ()]
+    wanted += [("NOT IN", t) for t in exclude_tag_ids or ()]
+    for operator, tag_id in wanted:
         clauses.append(
-            """b.id IN (
+            f"""b.id {operator} (
                 WITH RECURSIVE wanted AS (
                     SELECT %s::int AS id
                     UNION
@@ -129,11 +133,12 @@ def list_books(
     language: str | None = None,
     fmt: str | None = None,
     tag_ids: list[int] | None = None,
+    exclude_tag_ids: list[int] | None = None,
     sort: str | None = None,
     limit: int = 60,
     offset: int = 0,
 ) -> dict[str, Any]:
-    where, params = _filters(q, author_id, series_id, language, fmt, tag_ids)
+    where, params = _filters(q, author_id, series_id, language, fmt, tag_ids, exclude_tag_ids)
     # Newest first, because the usual question is "what's turned up lately?" --
     # except when browsing a single series, where reading order is the useful order.
     if sort is None:
