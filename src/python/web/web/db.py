@@ -57,7 +57,10 @@ SORTS = {
     "title": "b.sort_title ASC",
     "date": "b.publication_date DESC NULLS LAST, b.sort_title ASC",
     "series": "b.series_position ASC NULLS LAST, b.publication_date ASC NULLS LAST",
-    "acquired": "acq.acquired_on DESC NULLS LAST, b.sort_title ASC",
+    # Within one date, a series stays together, filed under its own name among the
+    # titles, with its latest book first.
+    "acquired": "acq.acquired_on DESC NULLS LAST, COALESCE(s.sort_name, b.sort_title) ASC, "
+                "b.series_id, b.series_position DESC NULLS LAST, b.sort_title ASC",
 }
 
 

@@ -18,7 +18,8 @@ the catalog has no links to audiobooks.
 
 The start page at /opds has these sections:
 
-- Recently added: books by acquisition date, newest first.
+- Recently added: books by acquisition date, newest first. Books of one series
+  with the same date are together, highest number first.
 - Titles A-Z: books by title.
 - Authors: a list of authors. Each author opens a list of their books.
 - Series: a list of series. Each series opens its books in reading order.
