@@ -67,6 +67,7 @@ function drawTagChooser(node, chosen, change, { counts = false, excluded = null 
       if (subTags.length && !isOpen(tag.id)) row.classList.add('has-more');
       return [row, ...below];
     }
+    if (!on(tag.id)) row.title = `Show books with the '${tag.name}' tag`;
     const arrow = subTags.length && !opened.has(tag.id) && el('button', {
       className: 'tag-arrow', type: 'button', textContent: isOpen(tag.id) ? '⌄' : '›',
       title: `${isOpen(tag.id) ? 'Hide' : 'Show'} the tags under ${tag.name}`,
@@ -74,7 +75,7 @@ function drawTagChooser(node, chosen, change, { counts = false, excluded = null 
     });
     const not = !on(tag.id) && el('button', {
       className: 'tag-exclude', type: 'button', textContent: 'exclude',
-      title: `Hide books tagged ${tag.name}`, onclick: () => exclude(tag),
+      title: `Do NOT show books that have the '${tag.name}' tag`, onclick: () => exclude(tag),
     });
     return [el('div', { className: 'tag-item' }, row, arrow || null, not || null), ...below];
   };
