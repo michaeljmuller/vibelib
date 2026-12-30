@@ -161,11 +161,15 @@ Verified
 November 2026, on the development machine against a local MinIO: s3-test,
 three backups with BACKUP_RETAIN=2 (the oldest was deleted), list, fetch, and
 pg_restore --list on the fetched dump. Also a wrong access key, which gave the
-credentials advice. Not verified yet: a run against the Hetzner bucket, and a
-full restore from a fetched dump.
+credentials advice. Not verified yet: a full restore from a
+fetched dump.
 
 December 2026, in the same way: the first copy of the covers, a run with nothing
 new, a changed cover, a cover missing on the host (it stays in the bucket),
 fetch-covers beside an existing cover, a wrong bucket name, and a stopped
-database (the covers were still copied). Not verified yet: the covers against the
-Hetzner bucket.
+database (the covers were still copied).
+
+December 30, 2026, on the server against the Hetzner bucket: one run, which
+uploaded a dump, deleted the oldest one and uploaded all 1,806 covers in about
+two minutes. Not verified yet: that a second run there uploads only what changed,
+and fetch-covers from that bucket.
