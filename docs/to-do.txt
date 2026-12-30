@@ -8,6 +8,20 @@ new features:
  - tags (done; design in design.txt)
   - suggest tags when a book is added (done)
   - tag the existing library (src/sql/fixes: starting-tags.sql, then book-tags.sql)
+ - book recommender
+  - holes in a series
+  - new books in a series where the library has many of the others
+  - recent award winners
+  - docs/recommendations.txt already does this by hand, with claude and web
+    searches
+  - idea: an MCP server for the library, added to claude as a connector, and a
+    monthly cloud scheduled task (claude desktop) that runs that process
+   - reads books, tags, series and preferences; writes only the suggestion
+     history
+   - preferences and history move from files on the mac into vibelib, per user
+   - to find out: how a connector signs in (OAuth?), and if a monthly schedule
+     works (the presets are hourly, nightly and weekly, plus custom cron)
+  - tags can help now: which genres, and which awards are already here
  - rating (and sort by rating)
  - user administration
  - user preferences (default sort order)
@@ -18,7 +32,7 @@ new features:
  - click on authors to get books by that author
  - ability to upload new cover
  - say something better than "working out where this should go"
- - read-only api token (for recommendation tools; ADMIN_API_TOKEN can also write dates)
+ - read-only api token (for recommendation tools; ADMIN_API_TOKEN can also write dates and tags)
  - maybe: local cache of the library for api clients
   - only worth it with a "changed since" filter on /api/books
 
