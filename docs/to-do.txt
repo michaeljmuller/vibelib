@@ -8,6 +8,7 @@ new features:
  - tags (done; design in design.txt)
   - suggest tags when a book is added (done)
   - tag the existing library (src/sql/fixes: starting-tags.sql, then book-tags.sql)
+  - improve / automate tagging of awards to books as they're ingested
  - book recommender
   - holes in a series
   - new books in a series where the library has many of the others
