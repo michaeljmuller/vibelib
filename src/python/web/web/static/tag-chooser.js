@@ -40,12 +40,12 @@ function drawTagChooser(node, chosen, change, { counts = false, excluded = null 
   const include = (tag) => change(chosen, excluded.filter((t) => t.id !== tag.id));
 
   // A tag is open while it, or anything under it, is selected, or by its arrow.
-  // The arrows are kept on the node because every change redraws it. Fiction and
-  // non-fiction start open, because most of the tags are under them.
+  // The arrows are kept on the node because every change redraws it. Fiction
+  // starts open, because most of the tags are under it.
   const opened = new Set(chosen.flatMap((t) => [t.id, ...broaderThan(t.id)]));
   if (knownTags.length) {
     node.openedTags ??= new Set(knownTags
-      .filter((t) => ['fiction', 'non-fiction'].includes(t.name)).map((t) => t.id));
+      .filter((t) => t.name === 'fiction').map((t) => t.id));
   }
   const byArrow = node.openedTags ?? new Set();
   const isOpen = (id) => opened.has(id) || (excluded && byArrow.has(id));

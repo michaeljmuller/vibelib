@@ -148,7 +148,7 @@ stay available. A book can have "cozy fantasy" and "progression fantasy".
 
 In the filter, each available tag also has an "exclude" button at the right. The
 arrow next to a tag shows its sub-tags without selecting the tag, so that one
-sub-tag can be excluded on its own. Fiction and non-fiction start open.
+sub-tag can be excluded on its own. Fiction starts open.
 
 
 Tags for a new book
