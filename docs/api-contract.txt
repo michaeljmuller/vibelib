@@ -1,0 +1,61 @@
+What the client apps rely on
+============================
+
+This document lists what an installed app expects from the vibelib server. It is for
+the developer who changes the server or writes a new app. The apps are in their own
+repositories and are released separately, so an installed app can be older than the
+server. For that reason, nothing listed here may be removed or change its meaning.
+New addresses, and new fields in a JSON answer, are fine.
+
+Today there are two clients: the Kobo reader app, and OPDS reader apps such as
+KOReader. The web UI is not one of them. It is released together with the server, and
+its addresses under /api can change at any time.
+
+
+Signing in
+----------
+
+A device sends a name and a password with HTTP Basic auth on every request. How a
+device gets them is in opds.txt. A device can only read, and only the addresses below.
+An app that needs more, such as audiobooks, tags or anything that belongs to a person,
+needs a new way to sign in. That is not designed yet.
+
+
+Addresses
+---------
+
+    GET /opds                          the OPDS catalog (opds.txt)
+    GET /opds/recent                   books, newest first, as OPDS feeds
+    GET /opds/books.json               every ebook in one answer (opds.txt)
+    GET /opds/books/{id}.json          the description of a book (opds.txt)
+    GET /download/epub/{id}            an epub file
+    GET /covers/epub/{id}              a cover in its original size
+    GET /covers/epub/thumb/{id}        a small cover
+    GET /opds/reader.json              the newest Kobo reader app (reader-app.txt)
+    GET /opds/reader/{version}         the program of that version (reader-app.txt)
+
+The documents named in the list have the formats. The rest is here:
+
+- The {id} of a book and the {id} of an epub are different numbers. books.json has
+  both, as id and epub.
+- The feeds name a book urn:vibelib:book:{id}. The Kobo app stores reading positions
+  under this name, so neither the number of a book nor the form of the name may change.
+- A download has a Content-Length, and accepts a Range header. The Kobo app uses the
+  length to notice a download that broke off.
+- A cover can be a JPEG, PNG or other image format, whatever the address suggests. A
+  small cover is the original if no small one can be made. The feeds add ?v=... to the
+  address of a cover, which changes when the cover is replaced.
+- books.json is compressed with gzip if the request allows it.
+
+
+Errors
+------
+
+    401   the name or password is missing or wrong
+    403   the device may not use this address
+    404   there is no such book, file, cover or version
+    416   the Range header asks for a part that the file does not have
+
+Without a sign-in, /opds and everything under it answers 401. The download and cover
+addresses send a redirect to the login page for browsers instead, so an app must send
+its name and password with the first request and must not follow redirects.

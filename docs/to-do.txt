@@ -41,6 +41,21 @@ new features:
  - maybe: local cache of the library for api clients
   - only worth it with a "changed since" filter on /api/books
 
+project names (wanted by the owner, December 2026; not done yet):
+ - rename this project to vibelib-web, and the kobo project to vibelib-kobo
+ - a possible later iphone app would be vibelib-ios
+ - decided: they stay separate git repositories. the apps and the server are released
+   separately and share only the addresses in docs/api-contract.txt
+ - not decided: the name if there is also a mac version. idea: vibelib-apple, if one
+   xcode project makes both apps
+ - when renaming:
+  - keep "name: vibelib" in docker-compose.yml. the database volume is named after
+    it, so with another name the app starts with an empty database
+  - on the server, the folder ~/sites/vibelib is in release-process.txt, backup.txt,
+    opds.txt and reader-app.txt. it can keep its name. if it is renamed, stop the app
+    first, and keep data/ and src/docker/.env in it
+  - the web address, and the names in urn:vibelib:book:..., stay as they are
+
 to clean up:
  - pub dates
   - missing 
