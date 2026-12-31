@@ -94,12 +94,12 @@ def check_dev_user() -> None:
 # It is not an admin login. It reaches only the operations in TOKEN_SCOPE: find a
 # book, read its files, dates and tags, set a file's acquisition date, set a book's
 # publication date, set a book's tags, edit the tag list, replace or restore a
-# cover, and replace the version of the reader app on offer. Everything else is a 403 for a token request, including any route added later, so
-# a leaked token can at worst spoil dates and tags, which a backup restores, and
-# covers, whose originals are kept. A changed reader app does not get onto a device,
-# because each version is signed with a key that is not here; see reader.py.
-# It cannot add people to the allowlist,
-# relink or delete books, start an ingest, or download a book.
+# cover, and replace the version of the reader app on offer. Everything else is a
+# 403 for a token request, including any route added later, so a leaked token can at
+# worst spoil dates and tags, which a backup restores, and covers, whose originals
+# are kept. A changed reader app does not get onto a device, because each version is
+# signed with a key that is not here; see reader.py. It cannot add people to the
+# allowlist, relink or delete books, start an ingest, or download a book.
 #
 # A token request never reads or writes the session, so the token cannot be
 # turned into a browser login. Unset, token requests are refused outright.
