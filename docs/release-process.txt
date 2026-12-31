@@ -61,7 +61,8 @@ request. It reaches only these operations:
 - set the publication date of one book;
 - replace the cover of one epub or m4b, or restore the original;
 - read the tag list, and add, change or delete a tag;
-- set the tags of one book.
+- set the tags of one book;
+- replace the version of the Kobo reader app on offer (reader-app.txt).
 
 The list is TOKEN_SCOPE in src/python/web/web/auth.py. Every other request with
 the token gets a 403.

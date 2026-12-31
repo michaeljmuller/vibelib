@@ -82,6 +82,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       RESOLVER_MODEL: ${RESOLVER_MODEL:-claude-sonnet-5}
       INGEST_STAGING_DIR: /staging
+      # The version of the Kobo reader app on offer; see docs/reader-app.txt.
+      READER_APP_DIR: /reader
     volumes:
       # Read-write: the browse UI reads covers, and the ingest page extracts them
       # out of newly added epubs and m4bs.
@@ -101,6 +103,7 @@ services:
       # and renaming it over the old one would leave a single-file mount
       # pointing at the old copy, and a removed device still let in.
       - ../../data/opds:/opds:ro
+      - ../../data/reader:/reader
     depends_on:
       db:
         condition: service_healthy

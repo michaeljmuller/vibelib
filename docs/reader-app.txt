@@ -1,0 +1,62 @@
+Versions of the Kobo reader app
+===============================
+
+vibelib keeps the newest version of the Kobo reader app and offers it to the
+devices that run it. This document covers the addresses for that, and what the
+release manager prepares. How a version is made is in the app's own repository,
+in docs/release.md.
+
+
+What is stored
+--------------
+
+One file, data/reader/newest, with the newest version only. It is a line of JSON,
+then the program, compressed with gzip:
+
+    {"manifest": "...", "signature": "..."}
+
+The manifest is itself JSON, as text, because the signature covers its exact
+characters:
+
+    {"version": "0.2.1", "notes": "What is new.", "size": 4100000,
+     "sha256": "..."}
+
+size and sha256 describe the compressed program. The signature is Ed25519, in
+hexadecimal. The app checks it with a key that is built into the app. The private
+key is only on the computer where versions are made. Somebody who controls this
+server can take updates away, but cannot put changed software on a device.
+
+
+Addresses
+---------
+
+For devices, with the same sign-in as the catalog (opds.txt):
+
+- GET /opds/reader.json has the line of JSON, unchanged. The answer is 404 if
+  there is no version.
+- GET /opds/reader/{version} has the compressed program. The answer is 404 for
+  any version but the newest.
+
+For the release script, with ADMIN_API_TOKEN (release-process.txt):
+
+- PUT /api/admin/reader replaces the version, with the file in the form field
+  "file". The answer is 415 if the file is damaged, and then the version on offer
+  stays.
+
+The app depends on these addresses and on the format, so they must not change.
+
+
+Server preparation
+------------------
+
+The release manager creates the directory once, before the first start with this
+change:
+
+    mkdir -p ~/sites/vibelib/data/reader
+
+Podman does not start the web container when the source directory of a bind mount
+is missing, so without this step the whole library is down. Docker creates it.
+
+ADMIN_API_TOKEN must be set in src/docker/.env on the server.
+
+The file needs no backup. The release script can upload the version again.

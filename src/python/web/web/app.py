@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, covers, curate, db, migrate, opds, s3, tags
+from . import auth, covers, curate, db, migrate, opds, reader, s3, tags
 from .ingest import api as ingest_api
 from .ingest.worker import worker as ingest_worker
 
@@ -65,6 +65,7 @@ app.include_router(ingest_api.router)
 app.include_router(curate.router)
 app.include_router(tags.router)
 app.include_router(opds.router)
+app.include_router(reader.router)
 
 
 def _with_cover(book: dict[str, Any]) -> dict[str, Any]:

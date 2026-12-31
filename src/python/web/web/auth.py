@@ -93,10 +93,11 @@ def check_dev_user() -> None:
 #
 # It is not an admin login. It reaches only the operations in TOKEN_SCOPE: find a
 # book, read its files, dates and tags, set a file's acquisition date, set a book's
-# publication date, set a book's tags, edit the tag list, and replace or restore a
-# cover. Everything else is a 403 for a token request, including any route added later, so
+# publication date, set a book's tags, edit the tag list, replace or restore a
+# cover, and replace the version of the reader app on offer. Everything else is a 403 for a token request, including any route added later, so
 # a leaked token can at worst spoil dates and tags, which a backup restores, and
-# covers, whose originals are kept.
+# covers, whose originals are kept. A changed reader app does not get onto a device,
+# because each version is signed with a key that is not here; see reader.py.
 # It cannot add people to the allowlist,
 # relink or delete books, start an ingest, or download a book.
 #
@@ -120,6 +121,7 @@ TOKEN_SCOPE = (
     ("POST", re.compile(r"/api/admin/tags")),
     ("PUT", re.compile(r"/api/admin/tags/\d+")),
     ("DELETE", re.compile(r"/api/admin/tags/\d+")),
+    ("PUT", re.compile(r"/api/admin/reader")),
 )
 
 # Who a token request is, as far as require_admin and the routes are concerned.
@@ -136,7 +138,7 @@ def check_api_token() -> None:
             f"{MIN_TOKEN_LENGTH}. Generate one with: openssl rand -hex 32"
         )
     if API_TOKEN:
-        log.info("ADMIN_API_TOKEN is set: token requests may change dates, tags and covers.")
+        log.info("ADMIN_API_TOKEN is set: token requests may change dates, tags, covers and the reader app.")
 
 
 def token_allows(method: str, path: str) -> bool:
