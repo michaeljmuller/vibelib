@@ -195,13 +195,17 @@ def all_books(request: Request):
 
     Not part of OPDS. A feed page carries 50 books, so reading a large library
     takes dozens of requests; this takes one. It has only what a list shows and
-    the epub to download: the first one, when a book has several."""
+    the epub to download: the first one, when a book has several. A book names only
+    the tags that were put on it; the app works out the broader ones."""
     books = [{"id": b["id"], "title": b["title"], "authors": b["authors"],
               "sort_names": b["sort_names"], "series": b["series"],
               "position": None if b["position"] is None else float(b["position"]),
-              "added": b["added"].isoformat(), "epub": b["epub_id"]}
+              "added": b["added"].isoformat(), "epub": b["epub_id"],
+              "published": b["publication_date"] and b["publication_date"].isoformat(),
+              "tags": b["tags"]}
              for b in db.list_reader_books()]
-    body = json.dumps({"books": books}, ensure_ascii=False, separators=(",", ":")).encode()
+    tags = [{"id": t["id"], "name": t["name"], "parents": t["parent_ids"]} for t in db.list_tags()]
+    body = json.dumps({"books": books, "tags": tags}, ensure_ascii=False, separators=(",", ":")).encode()
     headers = {"Vary": "Accept-Encoding"}
     if "gzip" in request.headers.get("accept-encoding", ""):
         body = gzip.compress(body)

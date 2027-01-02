@@ -66,9 +66,14 @@ def calls(monkeypatch):
     monkeypatch.setattr(opds.db, "list_reader_books", lambda: [
         {"id": 1, "title": "The Archmage", "epub_id": 10, "added": date(2026, 7, 14),
          "series": "Homecoming", "position": Decimal("1.50"),
+         "publication_date": date(1999, 8, 1), "tags": [4],
          "authors": ["R. A. Salvatore"], "sort_names": ["Salvatore, R. A."]},
         {"id": 3, "title": "Alone", "epub_id": 12, "added": date(2026, 3, 18),
-         "series": None, "position": None, "authors": [], "sort_names": []}])
+         "series": None, "position": None, "publication_date": None, "tags": [],
+         "authors": [], "sort_names": []}])
+    monkeypatch.setattr(opds.db, "list_tags", lambda: [
+        {"id": 3, "name": "fiction", "parent_ids": [], "book_count": 1, "direct_count": 0},
+        {"id": 4, "name": "fantasy", "parent_ids": [3], "book_count": 1, "direct_count": 1}])
     monkeypatch.setattr(opds.db, "list_authors",
                         lambda epub_only: seen.append({"authors": epub_only}) or
                         [{"id": n, "name": f"Author {n}", "book_count": 1} for n in range(60)])
@@ -232,9 +237,11 @@ def test_books_json_lists_every_ebook(client):
     assert r.json() == {"books": [
         {"id": 1, "title": "The Archmage", "authors": ["R. A. Salvatore"],
          "sort_names": ["Salvatore, R. A."], "series": "Homecoming", "position": 1.5,
-         "added": "2026-07-14", "epub": 10},
+         "added": "2026-07-14", "epub": 10, "published": "1999-08-01", "tags": [4]},
         {"id": 3, "title": "Alone", "authors": [], "sort_names": [], "series": None,
-         "position": None, "added": "2026-03-18", "epub": 12}]}
+         "position": None, "added": "2026-03-18", "epub": 12, "published": None, "tags": []}],
+        "tags": [{"id": 3, "name": "fiction", "parents": []},
+                 {"id": 4, "name": "fantasy", "parents": [3]}]}
 
 
 def test_book_details(client):

@@ -38,12 +38,19 @@ which has every ebook in one compressed answer:
 
     {"books": [{"id": 12, "title": "...", "authors": ["R. A. Salvatore"],
                 "sort_names": ["Salvatore, R. A."], "series": "Homecoming",
-                "position": 1.5, "added": "2026-07-14", "epub": 34}]}
+                "position": 1.5, "added": "2026-07-14", "epub": 34,
+                "published": "1999-08-01", "tags": [4]}],
+     "tags": [{"id": 3, "name": "fiction", "parents": []},
+              {"id": 4, "name": "fantasy", "parents": [3]}]}
 
 - added is the day the first epub of the book was imported. The books come in
   that order, the last import first, and by purchase date within a day.
 - sort_names has one name for each of the authors, in the same order.
 - series and position can be null.
+- published is the publication date, or null. January 1 can mean that only the year
+  is known.
+- the tags of a book are only the ones that an admin put on it. The list of tags has
+  the broader ones, which the app works out. A tag can have several parents.
 - epub is the number in /download/epub/{id} and /covers/epub/thumb/{id}.
 
 /opds/books/{id}.json has the description of one book, or null:

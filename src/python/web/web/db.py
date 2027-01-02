@@ -293,7 +293,9 @@ def list_reader_books() -> list[dict[str, Any]]:
     with pool.connection() as conn:
         return conn.execute(
             """SELECT b.id, b.title, e.epub_id, e.added, s.name AS series,
-                      b.series_position AS position,
+                      b.series_position AS position, b.publication_date,
+                      ARRAY(SELECT tag_id FROM book_tags
+                            WHERE book_id = b.id ORDER BY tag_id) AS tags,
                       COALESCE(a.names, ARRAY[]::text[]) AS authors,
                       COALESCE(a.sort_names, ARRAY[]::text[]) AS sort_names
                FROM books b
