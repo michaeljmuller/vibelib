@@ -13,6 +13,10 @@ new features:
      books when it sets their acquisition dates (ADMIN_API_TOKEN allows both)
    - docs/awards.txt has the saved lists (locus, world fantasy, stabby) and the
      yearly update
+  - a checkbox for each tag on the tags page, "show when browsing" (agreed, january
+    2027, for later). off for the warnings (TW), which nobody looks for. a hidden tag
+    still shows on the book itself
+   - the kobo reader then drops its own rule, which hides tags that start with "TW:"
  - book recommender
   - holes in a series
   - new books in a series where the library has many of the others
