@@ -13,6 +13,7 @@ URL it fetched, so the feeds are correct behind any host name.
 """
 
 import gzip
+import hashlib
 import html
 import json
 import re
@@ -196,7 +197,10 @@ def all_books(request: Request):
     Not part of OPDS. A feed page carries 50 books, so reading a large library
     takes dozens of requests; this takes one. It has only what a list shows and
     the epub to download: the first one, when a book has several. A book names only
-    the tags that were put on it; the app works out the broader ones."""
+    the tags that were put on it; the app works out the broader ones.
+
+    The app asks on every visit, and mostly nothing has changed. It sends the ETag of
+    the list it has, and a 304 then spares it the download."""
     books = [{"id": b["id"], "title": b["title"], "authors": b["authors"],
               "sort_names": b["sort_names"], "series": b["series"],
               "position": None if b["position"] is None else float(b["position"]),
@@ -206,7 +210,12 @@ def all_books(request: Request):
              for b in db.list_reader_books()]
     tags = [{"id": t["id"], "name": t["name"], "parents": t["parent_ids"]} for t in db.list_tags()]
     body = json.dumps({"books": books, "tags": tags}, ensure_ascii=False, separators=(",", ":")).encode()
-    headers = {"Vary": "Accept-Encoding"}
+    # Weak, because it stands for the list and not for the bytes, compressed or not.
+    etag = f'W/"{hashlib.sha256(body).hexdigest()[:32]}"'
+    headers = {"Vary": "Accept-Encoding", "ETag": etag, "Cache-Control": "private, no-cache"}
+    known = [t.strip().removeprefix("W/") for t in request.headers.get("if-none-match", "").split(",")]
+    if etag.removeprefix("W/") in known:
+        return Response(status_code=304, headers=headers)
     if "gzip" in request.headers.get("accept-encoding", ""):
         body = gzip.compress(body)
         headers["Content-Encoding"] = "gzip"

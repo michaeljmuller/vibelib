@@ -52,6 +52,8 @@ which has every ebook in one compressed answer:
 - the tags of a book are only the ones that an admin put on it. The list of tags has
   the broader ones, which the app works out. A tag can have several parents.
 - epub is the number in /download/epub/{id} and /covers/epub/thumb/{id}.
+- the answer has an ETag. A request that repeats it in If-None-Match gets a 304 without
+  a list, if nothing in the list changed.
 
 /opds/books/{id}.json has the description of one book, or null:
 

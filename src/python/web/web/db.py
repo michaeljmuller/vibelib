@@ -313,7 +313,7 @@ def list_reader_books() -> list[dict[str, Any]]:
                    FROM book_authors ba JOIN people p ON p.id = ba.author_id
                    WHERE ba.book_id = b.id
                ) a ON TRUE
-               ORDER BY e.added DESC, e.acquired_on DESC NULLS LAST, b.sort_title"""
+               ORDER BY e.added DESC, e.acquired_on DESC NULLS LAST, b.sort_title, b.id"""
         ).fetchall()
 
 
@@ -356,7 +356,7 @@ def list_tags() -> list[dict[str, Any]]:
                        JOIN book_tags bt ON bt.tag_id = below.narrower_id
                        WHERE below.tag_id = t.id) AS book_count,
                       (SELECT count(*) FROM book_tags WHERE tag_id = t.id) AS direct_count
-               FROM tags t ORDER BY lower(t.name)"""
+               FROM tags t ORDER BY lower(t.name), t.id"""
         ).fetchall()
 
 

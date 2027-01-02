@@ -258,5 +258,17 @@ def test_books_json_is_compressed_only_on_request(client):
     assert "content-encoding" not in r.headers and r.json()["books"]
 
 
+def test_books_json_is_sent_only_if_it_changed(client, monkeypatch):
+    first = client.get("/opds/books.json", headers=basic())
+    known = {"If-None-Match": first.headers["etag"]}
+    for encoding in ("gzip", "identity"):
+        r = client.get("/opds/books.json", headers=basic() | known | {"Accept-Encoding": encoding})
+        assert r.status_code == 304 and not r.content and r.headers["etag"] == first.headers["etag"]
+    assert client.get("/opds/books.json", headers=known).status_code == 401
+    monkeypatch.setattr(opds.db, "list_tags", lambda: [])
+    r = client.get("/opds/books.json", headers=basic() | known)
+    assert r.status_code == 200 and r.json()["tags"] == [] and r.headers["etag"] != first.headers["etag"]
+
+
 def test_books_json_needs_credentials(client):
     assert client.get("/opds/books.json").status_code == 401
